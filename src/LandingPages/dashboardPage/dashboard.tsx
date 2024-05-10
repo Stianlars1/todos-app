@@ -6,7 +6,7 @@ import { SuspenseFallback } from "@/components/ui/suspenseFallback/suspenseFallb
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { DashboardHeader } from "./components/dashboardHeader/dashboardHeader";
-import { CategorizedTodos } from "./components/dashboardTodos/categorizedTodos";
+import { CategorizedTodos } from "./components/taskboard_old/dashboardTodos/categorizedTodos";
 
 export const DashboardPage = async () => {
   const { data: userDetails, error, isError } = await getUserDetails();

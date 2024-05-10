@@ -12,6 +12,7 @@ export interface TodoDTO {
   files?: FilesType;
   content?: string;
   tags: TagsType;
+  sortIndex?: number;
 }
 
 export type TodoPriority = Priority | undefined;
