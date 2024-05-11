@@ -5,6 +5,7 @@ import { TodoDTO } from "@/types/types";
 import { customFetch } from "@/utils/fetch/customFetch";
 import { APPLICATION_JSON_V1, HTTP_REQUEST } from "@/utils/fetch/fetch";
 import {
+  API_DRAG_DROP_UPDATE_SORT_INDEX_URL,
   API_TODOS_CATEGORIZED_URL,
   API_TODOS_CREATE_URL,
   API_TODOS_UPDATE_URL,
@@ -96,6 +97,29 @@ export const createTodo = async (
   await cacheInvalidate({ cacheKey: CacheKeys.CATEGORIZED_TODOS });
 
   return uploadResponse;
+};
+
+interface UpdateTodoSortIndexDTO {
+  todoId: number;
+  newSortIndex: number;
+}
+export const updateTodoSortIndexes = async (
+  updatedTodos: UpdateTodoSortIndexDTO[]
+) => {
+  const UPDATE_SORT_INDEX_URL = API_DRAG_DROP_UPDATE_SORT_INDEX_URL;
+  const updatedTodoList = JSON.stringify(updatedTodos);
+  console.log("🟢 updatedTodoList", updatedTodos);
+  console.log("🟢 updatedTodoList", updatedTodoList);
+  const response = await customFetch<UpdateTodoResponse>({
+    url: UPDATE_SORT_INDEX_URL,
+    options: {
+      method: HTTP_REQUEST.PUT,
+
+      body: updatedTodoList,
+    },
+    headers: APPLICATION_JSON_V1,
+  });
+  return response;
 };
 
 // working example

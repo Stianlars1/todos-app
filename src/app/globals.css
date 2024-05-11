@@ -8,6 +8,7 @@ html body {
   /* == layout sizes == */
   /* --nav-height: 65px; */
   --nav-height: 56px;
+
   --sidebar-width: 15rem;
   /* --sidebar-width: calc(24px + 3.5rem); */
 
@@ -139,13 +140,18 @@ html {
   :root {
     --main-padding: calc(2rem + 4px) 24px;
     --footer-height: 231px;
+    --nav-height: 56px;
   }
 
   [data-nav-open="true"] {
     --sidebar-width: 15rem !important;
   }
 }
+
 @media screen and (min-width: 769px) {
+  html body {
+    --nav-height: 64px;
+  }
   [data-sidebar-open="true"] {
     --sidebar-width: 15rem;
   }

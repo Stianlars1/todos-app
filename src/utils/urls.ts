@@ -30,6 +30,9 @@ export const API_PASSWORD_FORGOT_URL =
   "https://app.taskbuddy.dev/api/user/forgot-password";
 export const API_PASSWORD_RESET_URL =
   "https://app.taskbuddy.dev/api/user/reset-password";
+export const API_DRAG_DROP = "https://app.taskbuddy.dev/api/drag-drop";
+export const API_DRAG_DROP_UPDATE_SORT_INDEX_URL =
+  "https://app.taskbuddy.dev/api/drag-drop/todos/update-sort-index";
 
 // Frontend URLS
 export const ROOT_URL = "/";

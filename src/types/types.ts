@@ -28,7 +28,7 @@ export interface CategorizedTodos {
   deletedTasks: TodoDTO[];
 }
 
-export interface CategorizedTodosDTO {
+export interface CategorizedTodosResponseDTO {
   success: boolean;
   message: string;
   data: CategorizedTodos;

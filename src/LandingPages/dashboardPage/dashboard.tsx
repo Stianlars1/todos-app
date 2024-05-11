@@ -1,17 +1,21 @@
+import { getCategorizedTodos } from "@/app/actions/todos/fetch";
 import { getUserDetails } from "@/app/actions/user/userApi";
 import { CreateTodoButton } from "@/components/createTodo/components/createTodoButton/createTodoButton";
 import { CreateTaskTextsProps } from "@/components/createTodo/createTask";
 import { ErrorMessage } from "@/components/ui/errorMessage/errorMessage";
 import { SuspenseFallback } from "@/components/ui/suspenseFallback/suspenseFallback";
+import { CategorizedTodosResponseDTO } from "@/types/todo/types";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { DashboardHeader } from "./components/dashboardHeader/dashboardHeader";
-import { CategorizedTodos } from "./components/taskboard_old/dashboardTodos/categorizedTodos";
+import TaskBoard from "./components/taskboard/taskboard";
 
 export const DashboardPage = async () => {
   const { data: userDetails, error, isError } = await getUserDetails();
 
   const createTaskTexts: CreateTaskTextsProps = await getCreateTodosTexts();
+  const { data: todos } =
+    await getCategorizedTodos<CategorizedTodosResponseDTO>();
 
   return (
     <Suspense fallback={<SuspenseFallback fixed={false} />}>
@@ -21,7 +25,9 @@ export const DashboardPage = async () => {
         <CreateTodoButton createTaskTexts={createTaskTexts} />
         <ErrorMessage isError={isError} errorMessage={error} />
 
-        <CategorizedTodos />
+        {/* <CategorizedTodos /> */}
+
+        {todos && <TaskBoard todos={todos.data} />}
       </div>
     </Suspense>
   );

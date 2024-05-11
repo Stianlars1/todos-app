@@ -1,0 +1,7 @@
+.taskboard {
+  display: flex;
+  flex-direction: row;
+
+  border: 1px solid hsl(var(--border));
+  border-radius: 5px;
+}

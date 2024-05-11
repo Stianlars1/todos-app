@@ -68,6 +68,12 @@ export async function customFetch<T>({
   };
 
   try {
+    console.log(
+      "\n\n 🟢🟢🟢 customFetch  \nurl: ",
+      url,
+      "\nfetchOptions: ",
+      fetchOptions
+    );
     const response = await fetch(url, fetchOptions);
     if (!response.ok) {
       // console.log("\n\n 🔴 response customFetch: \n", response);
@@ -123,3 +129,25 @@ export async function customFetch<T>({
     };
   }
 }
+
+// 🟢🟢🟢 customFetch
+// url:  https://app.taskbuddy.dev/api/todos/categorized
+// fetchOptions:  {
+//   method: 'GET',
+//   headers: {
+//     Authorization: 'Bearer REDACTED_EXPIRED_TOKEN',
+//     'Content-Type': 'application/json'
+//   },
+//   next: { revalidate: 0 }
+// }
+
+// 🟢🟢🟢 customFetch
+// url:  https://app.taskbuddy.dev/api/drag-drop/todos/update-sort-index
+// fetchOptions:  {
+//   method: 'PUT',
+//   headers: {
+//     Authorization: 'Bearer REDACTED_EXPIRED_TOKEN'
+//   },
+//   body: '[{"todoId":19,"newSortIndex":1},{"todoId":25,"newSortIndex":2},{"todoId":22,"newSortIndex":3},{"todoId":13,"newSortIndex":4},{"todoId":15,"newSortIndex":5}]',
+//   next: { revalidate: 0 }
+// }
