@@ -1,6 +1,4 @@
 import { deleteDashboardAndTasks } from "@/app/actions/dashboards/fetch";
-import { cacheInvalidate } from "@/app/lib/cache/cache";
-import { CacheKeys } from "@/app/lib/cache/keys";
 import { Modal } from "@/components/modal/modal";
 import { toast } from "@/components/ui/toast/toast";
 import { DashboardOnlyType } from "@/LandingPages/dashboardPage/components/dashboard/dashboardSwitch/switchUtils";
@@ -36,7 +34,6 @@ export const DeleteDashboardModal = ({
 
     if (response.isSuccess) {
       toast.success("Dashboard & tasks deleted permanently", "bottomRight");
-      await cacheInvalidate({ cacheKey: CacheKeys.DASHBOARDS });
       return onDeleted();
     }
 

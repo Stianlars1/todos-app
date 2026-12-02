@@ -1,5 +1,5 @@
 "use server";
-import { cacheInvalidate } from "@/app/lib/cache/cache";
+import { revalidateTag } from "next/cache";
 import { CacheKeys } from "@/app/lib/cache/keys";
 import { ApiResponse } from "@/types/fetch";
 import { TodoDTO } from "@/types/types";
@@ -22,9 +22,25 @@ import {
   API_TODOS_UPDATE_URL,
   API_TODOS_URL,
 } from "@/utils/urls";
-import { UpdatedTodoDTO, UpdateTodoResponse } from "./types";
+import { StatusId, UpdatedTodoDTO, UpdateTodoResponse } from "./types";
 import { getCreateTodoFormData } from "./utils";
 import { fetchWithAuth } from "@/utils/fetch/fetchWithAuth";
+
+// Single source of truth for "a todo changed" invalidation.
+// Any mutation that changes a todo's shape (create/update/status/tags/dashboard)
+// must hit this set — never invalidate piecemeal from client components.
+const TODO_MUTATION_TAGS = [
+  CacheKeys.CATEGORIZED_TODOS,
+  CacheKeys.ALL_TODOS,
+  CacheKeys.TODOS_TODAY,
+  CacheKeys.ALL_TAGS,
+  CacheKeys.TODOS_BY_TAGNAME,
+  CacheKeys.ALL_TASKS_AND_TAGS_GROUPED,
+] as const;
+
+const revalidateTodoTags = () => {
+  for (const tag of TODO_MUTATION_TAGS) revalidateTag(tag);
+};
 
 export const getTodoById = async (todoId: string) => {
   const API_TODO_URL = `${API_TODOS_URL}/${todoId}`;
@@ -206,14 +222,25 @@ export const updateTodo = async (
   const UPDATE_URL = `${API_TODOS_UPDATE_URL}/${todoId}`;
   const formData = new FormData();
   formData.append("todo", JSON.stringify(updatedTodo));
-  return await customFetch<UpdateTodoResponse>({
+
+  const response = await customFetch<UpdateTodoResponse>({
     url: UPDATE_URL,
     options: {
       method: HTTP_REQUEST.PUT,
       body: formData,
     },
   });
+
+  if (response.isSuccess) revalidateTodoTags();
+  return response;
 };
+
+export const markAsCompleted = async (todoId: string) =>
+  updateTodo(todoId, { statusId: StatusId.COMPLETED });
+
+export const moveToTrash = async (todoId: string) =>
+  updateTodo(todoId, { statusId: StatusId.DELETED });
+
 export const updateTodoForm = async (_state: unknown, formData: FormData) => {
   const todoId = formData.get("todoId") as string;
   const newTags = formData.get("tags")
@@ -255,12 +282,7 @@ export const updateTodoForm = async (_state: unknown, formData: FormData) => {
     revalidate: 0,
   });
 
-  if (response.isSuccess) {
-    await cacheInvalidate({ cacheKey: CacheKeys.CATEGORIZED_TODOS });
-    await cacheInvalidate({ cacheKey: CacheKeys.ALL_TODOS });
-    await cacheInvalidate({ cacheKey: CacheKeys.ALL_TASKS_AND_TAGS_GROUPED });
-    await cacheInvalidate({ cacheKey: CacheKeys.ALL_TAGS });
-  }
+  if (response.isSuccess) revalidateTodoTags();
 
   return response;
 };
@@ -280,11 +302,9 @@ export const createTodo = async (
 
   if (uploadResponse.error) {
     console.error("\n 🔴 Error creating todo", uploadResponse.error);
+  } else {
+    revalidateTodoTags();
   }
-
-  console.log("\n 🟢 Successfully created todo", uploadResponse.data);
-
-  await cacheInvalidate({ cacheKey: CacheKeys.CATEGORIZED_TODOS });
 
   return uploadResponse;
 };

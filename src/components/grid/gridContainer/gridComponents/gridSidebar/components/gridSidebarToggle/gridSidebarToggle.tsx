@@ -1,8 +1,6 @@
 "use client";
 import { updateUserSettings } from "@/app/actions/user/api";
 import { UserSettings } from "@/app/actions/user/types";
-import { cacheInvalidate } from "@/app/lib/cache/cache";
-import { CacheKeys } from "@/app/lib/cache/keys";
 import { useEffect, useState } from "react";
 import "./css/gridSidebarToggle.css";
 
@@ -52,11 +50,7 @@ export const GridSidebarToggle = ({
   const toggleSidebar = async () => {
     const newSidebarOpen = !sidebarOpen;
     setSidebarOpen(newSidebarOpen);
-
-    const updated = await updateUserSettings({ sidebarOpen: newSidebarOpen });
-    if (updated.success) {
-      cacheInvalidate({ cacheKey: CacheKeys.USER_SETTINGS });
-    }
+    await updateUserSettings({ sidebarOpen: newSidebarOpen });
   };
 
   return (

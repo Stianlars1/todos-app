@@ -1,6 +1,3 @@
-// Decode JWT payload (using atob available in Edge runtime) and check expiration.
-// We treat the token as expired if less than 5 minutes remain.
-
 import { API_REFRESH_TOKEN_URL, ROUTE_ROOT, ROUTE_SIGN_IN } from "@/utils/urls";
 import {
   PROTECTED_PATHS,
@@ -18,6 +15,13 @@ import {
 } from "@/utils/cookiesConstants";
 import { APPLICATION_JSON_V1 } from "@/utils/fetch/fetch";
 import { AuthResponse } from "@/types/auth";
+import {
+  getTokenExpiryTimeInSeconds,
+  isTokenExpired,
+} from "@/utils/token";
+
+// Re-exports so existing import sites (middleware.ts, dal.ts) keep working.
+export { getTokenExpiryTimeInSeconds, isTokenExpired };
 
 // Improved throttling - shorter window and better name
 const REFRESH_THROTTLE_COOKIE = "refreshThrottle";
@@ -141,42 +145,6 @@ export function shouldRefreshToken(
     return timeSinceLastRefresh > REFRESH_THROTTLE_DURATION;
   } catch (error) {
     console.error("Error parsing throttle timestamp:", error);
-    return true;
-  }
-}
-
-/**
- * Calculate token expiry time in seconds
- */
-export function getTokenExpiryTimeInSeconds(token?: string): number {
-  try {
-    if (!token) return 0;
-
-    // Get expiry information from token without verification
-    const payload = JSON.parse(
-      Buffer.from(token.split(".")[1], "base64").toString(),
-    );
-
-    if (!payload.exp) return 0;
-
-    const expiryTime = payload.exp * 1000; // Convert to milliseconds
-    const currentTime = Date.now();
-
-    return Math.max(0, Math.floor((expiryTime - currentTime) / 1000));
-  } catch (error) {
-    console.error("Error calculating token expiry:", error);
-    return 0;
-  }
-}
-
-export function isTokenExpired(token?: string): boolean {
-  if (!token) return true;
-  try {
-    const payload = token.split(".")[1];
-    const decoded = JSON.parse(atob(payload));
-    const exp = decoded.exp * 1000;
-    return Date.now() >= exp - 5 * 60 * 1000;
-  } catch {
     return true;
   }
 }

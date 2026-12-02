@@ -13,9 +13,19 @@ const nextConfig: NextConfig = {
     },
     reactCompiler: true,
     viewTransition: true,
-    optimizePackageImports: [],
+    optimizePackageImports: [
+      "react-icons",
+      "date-fns",
+      "date-fns-tz",
+      "lodash.debounce",
+      "lottie-react",
+    ],
+    staleTimes: {
+      dynamic: 30,
+      static: 180,
+    },
   },
-  reactStrictMode: false,
+  reactStrictMode: true,
   sassOptions: {
     includePaths: [path.resolve(process.cwd(), "src")],
   },

@@ -1,7 +1,7 @@
 "use client";
 import { GetUserPreferencesDTO } from "@/app/actions/preferences/types";
 import ContextButton from "@/components/ui/buttons/contextButton/contextButton";
-import { useTranslations } from "use-intl";
+import { useTranslations } from "next-intl";
 import { TriggerFilterbutton } from "../settingsContextButton/taskBoardSettingsTriggerButton";
 import { FilterTaskColumn } from "./FilterTaskColumn";
 import styles from "./filtering.module.css";

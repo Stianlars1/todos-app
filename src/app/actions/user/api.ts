@@ -1,4 +1,6 @@
 "use server";
+import { revalidateTag } from "next/cache";
+import { CacheKeys } from "@/app/lib/cache/keys";
 import { UpdatedUserDetails } from "@/LandingPages/settingsPage/components/settingsPageHero/components/profile/profile";
 import { UpdatePasswordSchema } from "@/app/lib/auth/definitions";
 import { ApiResponse } from "@/types/fetch";
@@ -26,6 +28,12 @@ import { UserSettings } from "./types";
 import { getUserId } from "./getUserId";
 import { fetchWithAuth } from "@/utils/fetch/fetchWithAuth";
 
+const revalidateUser = () => {
+  revalidateTag(CacheKeys.USER_DETAILS);
+  revalidateTag(CacheKeys.USER_SETTINGS);
+  revalidateTag(CacheKeys.USER_BASIC);
+};
+
 export const updateUserSettings = async (
   settings: Partial<UserSettings>,
 ): Promise<ApiResponse<UserSettings | null>> => {
@@ -51,6 +59,8 @@ export const updateUserSettings = async (
       };
     }
     const updatedSettings: UserSettings = updatedSettingsResponse.data;
+    revalidateUser();
+    revalidateTag(CacheKeys.CATEGORIZED_TODOS);
     return {
       success: true,
       message: "User settings updated",
@@ -77,9 +87,10 @@ export const updateActiveDashboardId = async (
   if (!response.ok) {
     console.error("Failed to update active dashboard");
     return false;
-  } else {
-    return true;
   }
+  revalidateUser();
+  revalidateTag(CacheKeys.CATEGORIZED_TODOS);
+  return true;
 };
 
 export const uploadProfilePicture = async (
@@ -105,7 +116,9 @@ export const uploadProfilePicture = async (
     headers: authHeader,
   };
 
-  return await customFetch<string>(fetchObj);
+  const response = await customFetch<string>(fetchObj);
+  if (response.isSuccess) revalidateUser();
+  return response;
 };
 
 export const updateUserProfile = async (
@@ -133,7 +146,9 @@ export const updateUserProfile = async (
     headers: authHeader,
   };
 
-  return await customFetch<string>(fetchObj);
+  const response = await customFetch<string>(fetchObj);
+  if (response.isSuccess) revalidateUser();
+  return response;
 };
 
 export const updateUserPassword = async (

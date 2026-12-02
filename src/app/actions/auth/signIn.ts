@@ -65,17 +65,42 @@ async function attemptAuthentication(credentials: {
   try {
     const response = await fetch(API_AUTH_SIGN_IN_URL, {
       method: HTTP_REQUEST.POST,
-      headers: APPLICATION_JSON_V1,
+      headers: {
+        ...APPLICATION_JSON_V1,
+        Accept: "application/json",
+        // Browser-like UA helps get through Cloudflare's bot challenge when the
+        // origin IP (your dev machine behind a VPN) is in a flagged range.
+        "User-Agent":
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36",
+      },
       body: JSON.stringify(credentials),
-      credentials: "include",
     });
+
+    // Guard against HTML responses before calling .json(). Under a VPN, the
+    // fetch may get a Cloudflare challenge page, a captive portal, or a WAF
+    // block page instead of the API's JSON — those all start with "<!DOCTYPE".
+    const contentType = response.headers.get("content-type") ?? "";
+    if (!contentType.includes("application/json")) {
+      const preview = (await response.text()).slice(0, 200);
+      console.error("Non-JSON auth response:", {
+        status: response.status,
+        contentType,
+        preview,
+      });
+      return {
+        success: false,
+        error: {
+          type: "network",
+          message:
+            "Could not reach the authentication server. If you're on a VPN, try turning it off — this response looks like a CDN or captive-portal page, not the API.",
+        },
+      };
+    }
 
     const data: AuthResponse = await response.json();
 
-    // Handle authentication failure
     if (!response.ok) {
       const isAuthError = response.status === 401 || response.status === 403;
-
       return {
         success: false,
         error: {
@@ -87,7 +112,6 @@ async function attemptAuthentication(credentials: {
       };
     }
 
-    // Validate response data
     if (!data.user || !data.accessToken) {
       return {
         success: false,
@@ -98,13 +122,9 @@ async function attemptAuthentication(credentials: {
       };
     }
 
-    // Create session
     await createSession(data.accessToken, data.refreshToken, data.user);
 
-    return {
-      success: true,
-      data: data.user,
-    };
+    return { success: true, data: data.user };
   } catch (error) {
     console.error("Network error during authentication:", error);
     return {

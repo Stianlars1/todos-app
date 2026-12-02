@@ -68,23 +68,19 @@
     },
     "emptyState": "Drop tasks here"
   },
-
   "Buttons": {
     "logout": {
       "title": "Logout",
       "loadingTitle": "Logging out..."
     },
-
     "login": {
       "title": "Sign in",
       "loadingTitle": "Logging in..."
     }
   },
-
   "DashboardsPage": {
     "title": "Dashboards"
   },
-
   "CreateDashboard": {
     "header": {
       "title": "New board",
@@ -119,7 +115,6 @@
     },
     "create_dashboard": "Update dashboard"
   },
-
   "Create-task": {
     "header": {
       "title": "Create task",
@@ -171,7 +166,6 @@
       "loadingTitle": "Creating task..."
     }
   },
-
   "Sidebar": {
     "Overview": "Overview",
     "Today": "Today",
@@ -183,7 +177,6 @@
     "Logout": "Logout",
     "Tags": "Tags"
   },
-
   "Categorized Todos": {
     "CREATED": "Created",
     "PENDING": "Pending",
@@ -193,14 +186,12 @@
     "CANCELLED": "Cancelled",
     "DELETED": "Deleted"
   },
-
   "TodayPage": {
     "header": {
       "title": "Tasks",
       "noTasksTitle": "No tasks are due for today",
       "description": "Click on a task to view more details."
     },
-
     "taskViewer": {
       "task": "Task",
       "formTitle": "Title",
@@ -225,12 +216,10 @@
       "formDashboardSelectDescription": "Select the dashboard(s) the task belongs to"
     }
   },
-
   "taskCard": {
     "due": "Due",
     "updated": "Updated"
   },
-
   "Search": {
     "placeholder": "Search tasks",
     "close": "Close",
@@ -241,7 +230,6 @@
     "filterTags": "Tags",
     "noResults": "No search results found"
   },
-
   "SettingsPage": {
     "header": {
       "title": "Settings"
@@ -294,7 +282,6 @@
         "incorrectPassword": "Current password is incorrect"
       }
     },
-
     "preferences": {
       "title": "Preferences",
       "language": "Language",
@@ -303,9 +290,10 @@
       "preferencesSaved": "Preferences saved successfully"
     }
   },
-
   "TagsPage": {
-    "header": { "title": "Find tasks by tags" },
+    "header": {
+      "title": "Find tasks by tags"
+    },
     "tags": {
       "title": "Your tags"
     },
@@ -314,7 +302,6 @@
       "placeholder": "Search by tags"
     }
   },
-
   "general": {
     "tasks": {
       "total_tasks": "Total tasks",
@@ -338,7 +325,9 @@
       },
       "CREATION": {
         "messages": {
-          "UNSAVED_CHANGES": "Are you sure you want to close? Unsaved changes will be lost."
+          "UNSAVED_CHANGES": "Are you sure you want to close? Unsaved changes will be lost.",
+          "DISCARD_CHANGES": "Discard changes",
+          "KEEP_EDITING": "Keep editing"
         }
       },
       "loading_tasks": "Loading tasks..",
@@ -355,7 +344,6 @@
       "loading": "Loading.."
     }
   },
-
   "DeleteAccount": {
     "header": {
       "title": "Delete account",

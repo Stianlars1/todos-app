@@ -1,4 +1,6 @@
 "use server";
+import { revalidateTag } from "next/cache";
+import { CacheKeys } from "@/app/lib/cache/keys";
 import { LanguageType } from "@/app/actions/user/types";
 import { fetchWithAuth } from "@/utils/fetch/fetchWithAuth";
 import { API_USER_URL } from "@/utils/urls";
@@ -25,6 +27,10 @@ export const updateUserLocale = async (locale: LanguageType) => {
       data: null,
     };
   }
+
+  revalidateTag(CacheKeys.USER_DETAILS);
+  revalidateTag(CacheKeys.USER_SETTINGS);
+  revalidateTag(CacheKeys.USER_BASIC);
 
   return {
     success: true,

@@ -2,7 +2,6 @@ import { getCookieOptions } from "@/utils/cookies";
 
 export const COOKIE_ACCESS_TOKEN = "accessToken";
 export const COOKIE_REFRESH_TOKEN = "refreshToken";
-export const COOKIE_SESSION_TOKEN = "session";
 export const COOKIE_USER_TOKEN = "userToken";
 
 // Or if you prefer more readable constants:

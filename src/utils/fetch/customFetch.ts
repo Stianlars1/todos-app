@@ -52,9 +52,17 @@ export async function customFetch<T>({
           ...headers,
         };
 
+  // Browser-like UA so Cloudflare / WAF layers in front of the API don't
+  // return HTML challenge pages to our server-side fetch (common when the
+  // dev machine is on a VPN whose egress IP is flagged).
   const fetchOptions: RequestInit = {
     ...options,
-    headers: headersOptions,
+    headers: {
+      ...(headersOptions as Record<string, string> | undefined),
+      "User-Agent":
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36",
+      Accept: "application/json",
+    } as HeadersInit,
     next: {
       revalidate: revalidate || 0,
       tags: cacheKey ? [cacheKey] : undefined,

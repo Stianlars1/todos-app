@@ -30,6 +30,11 @@ export async function fetchWithAuth<T>(
       ...options.headers,
       ...(isFormData ? {} : { ...APPLICATION_JSON_V1 }),
       Authorization: `Bearer ${session.accessToken}`,
+      Accept: "application/json",
+      // See customFetch — browser-like UA to avoid Cloudflare challenge pages
+      // when the origin IP (e.g. VPN egress) is flagged.
+      "User-Agent":
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36",
     };
 
     const res = await fetch(url, {

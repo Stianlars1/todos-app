@@ -11,9 +11,6 @@ import {
 import { StatusCode, TodoDTO } from "@/types/types";
 import { deleteTask, moveTask } from "@/app/actions/dragDrop/fetch";
 import { toast } from "@/components/ui/toast/toast";
-import { cacheInvalidate } from "@/app/lib/cache/cache";
-import { CacheKeys } from "@/app/lib/cache/keys";
-
 type ActiveTaskState = TodoDTO & {
   originalIndex: number;
   originalPosition: number;
@@ -68,8 +65,6 @@ export const ColumnsAndTasksProvider = ({
         toast.error("Error deleting task", "bottomRight");
       }
       if (permanentlyDelete.isSuccess) {
-        await cacheInvalidate({ cacheKey: CacheKeys.CATEGORIZED_TODOS });
-        await cacheInvalidate({ cacheKey: CacheKeys.ALL_TODOS });
         toast.success("Task was permanently deleted", "bottomRight");
       }
       return;
@@ -88,8 +83,6 @@ export const ColumnsAndTasksProvider = ({
     }
 
     if (deleteResponse.isSuccess) {
-      await cacheInvalidate({ cacheKey: CacheKeys.CATEGORIZED_TODOS });
-      await cacheInvalidate({ cacheKey: CacheKeys.ALL_TODOS });
       toast.success("Task was deleted successfully", "bottomRight");
       return;
     }

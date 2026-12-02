@@ -1,6 +1,4 @@
 import { uploadProfilePicture } from "@/app/actions/user/api";
-import { cacheInvalidate } from "@/app/lib/cache/cache";
-import { CacheKeys } from "@/app/lib/cache/keys";
 import { CustomForm } from "@/components/form/components/customForm/customForm";
 import { CustomInput } from "@/components/form/components/customInput/customInput";
 import Skeleton from "@/components/ui/skeleton/skeleton";
@@ -67,8 +65,7 @@ export const ChangeProfilePicture = ({
   useEffect(() => {
     if (state?.isSuccess) {
       toast.success("Profile picture uploaded successfully!", "bottomRight");
-      cacheInvalidate({ cacheKey: CacheKeys.USER_DETAILS });
-      onSuccess && onSuccess();
+      onSuccess?.();
     } else if (state?.isError) {
       console.error("Error uploading profile picture:", state.error);
     }

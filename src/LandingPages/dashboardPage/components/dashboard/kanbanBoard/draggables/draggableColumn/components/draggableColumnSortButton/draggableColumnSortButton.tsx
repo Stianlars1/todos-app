@@ -1,7 +1,5 @@
 "use client";
 import { updateSortSetting } from "@/app/actions/settings/update";
-import { cacheInvalidate } from "@/app/lib/cache/cache";
-import { CacheKeys } from "@/app/lib/cache/keys";
 import { IconSort } from "@/components/ui/icons/icons";
 import { StatusCodes } from "@/types/todo";
 import { Button } from "@stianlarsen/react-ui-kit";
@@ -37,8 +35,6 @@ export const StatusColumnSortButton = ({
 
     if (response.isSuccess) {
       setSortOrder(response.data?.data[sortKey]);
-      await cacheInvalidate({ cacheKey: CacheKeys.CATEGORIZED_TODOS });
-      await cacheInvalidate({ cacheKey: CacheKeys.ALL_TODOS });
     }
   };
 
