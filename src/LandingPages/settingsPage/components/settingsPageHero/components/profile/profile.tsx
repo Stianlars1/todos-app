@@ -1,8 +1,6 @@
 "use client";
 import { updateUserProfile } from "@/app/actions/user/api";
 import { UserDetailsDTO } from "@/app/actions/user/types";
-import { cacheInvalidate } from "@/app/lib/cache/cache";
-import { CacheKeys } from "@/app/lib/cache/keys";
 import { CustomForm } from "@/components/form/components/customForm/customForm";
 import {
   CustomInput,
@@ -64,7 +62,6 @@ export const SettingsProfileContent = ({
         SettingsPageTexts("profile.userUpdatedSuccessfully"),
         "bottomRight",
       );
-      cacheInvalidate({ cacheKey: CacheKeys.USER_DETAILS });
     }
 
     if (state?.isError) {

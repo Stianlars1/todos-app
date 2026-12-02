@@ -1,5 +1,5 @@
 "use server";
-import { cacheInvalidate } from "@/app/lib/cache/cache";
+import { revalidateTag } from "next/cache";
 import { CacheKeys } from "@/app/lib/cache/keys";
 import { ApiResponse } from "@/types/fetch";
 import { customFetch } from "@/utils/fetch/customFetch";
@@ -40,8 +40,10 @@ export const updateUserPreferences = async ({
     revalidate: 0,
   });
 
-  await cacheInvalidate({ cacheKey: CacheKeys.USER_PREFERENCES });
-  await cacheInvalidate({ cacheKey: CacheKeys.CATEGORIZED_TODOS });
+  if (updateResponse.isSuccess) {
+    revalidateTag(CacheKeys.USER_PREFERENCES);
+    revalidateTag(CacheKeys.CATEGORIZED_TODOS);
+  }
 
   return updateResponse;
 };

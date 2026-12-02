@@ -30,6 +30,34 @@
   background-color: transparent;
 }
 
+.modal__confirm-overlay {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: hsla(0, 0%, 0%, 0.55);
+  z-index: 10;
+}
+.modal__confirm-box {
+  background: hsl(var(--background));
+  border: 1px solid hsl(var(--border, 0 0% 80%));
+  border-radius: 0.5rem;
+  padding: 1.25rem 1.5rem;
+  max-width: 22rem;
+  box-shadow: 0 10px 30px hsla(0, 0%, 0%, 0.2);
+  display: grid;
+  gap: 1rem;
+}
+.modal__confirm-box p {
+  margin: 0;
+  line-height: 1.4;
+}
+.modal__confirm-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
 .modal::backdrop {
   background: hsla(0, 0%, 0%, 0.5);
   overflow: hidden;

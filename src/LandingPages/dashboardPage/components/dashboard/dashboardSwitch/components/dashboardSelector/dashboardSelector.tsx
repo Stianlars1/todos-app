@@ -3,8 +3,6 @@ import { updateUserSettings } from "@/app/actions/user/api";
 import { DashboardType } from "../../switchUtils";
 
 import { getOnlyDashboards } from "@/app/actions/dashboards/fetch";
-import { cacheInvalidate } from "@/app/lib/cache/cache";
-import { CacheKeys } from "@/app/lib/cache/keys";
 import { toast } from "@/components/ui/toast/toast";
 import { useLocale } from "next-intl";
 import { useRouter } from "next/navigation";
@@ -36,10 +34,6 @@ export const DashboardSelector = ({
     }
 
     if (response.success) {
-      // await cacheInvalidate({ cacheKey: CacheKeys.DASHBOARDS });
-      // await cacheInvalidate({ cacheKey: CacheKeys.CATEGORIZED_TODOS });
-      await cacheInvalidate({ cacheKey: CacheKeys.USER_SETTINGS });
-      await cacheInvalidate({ cacheKey: CacheKeys.USER_DETAILS });
       const newActiveDashboard = (await getOnlyDashboards()).data?.find(
         (board) => board.dashboardId === selectedDashboardId,
       );

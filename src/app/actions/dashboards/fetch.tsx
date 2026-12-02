@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidateTag } from "next/cache";
 import { CacheKeys } from "@/app/lib/cache/keys";
 import {
   DashboardOnlyTypeDTO,
@@ -57,17 +58,24 @@ export const getUserSettings = async () => {
   });
 };
 
+const revalidateDashboards = () => {
+  revalidateTag(CacheKeys.DASHBOARDS);
+  revalidateTag(CacheKeys.CATEGORIZED_TODOS);
+  revalidateTag(CacheKeys.ALL_TODOS);
+};
+
 export const createDashboard = async (dashboardName: string) => {
   const settingsUrl = `${API_DASHBOARD_URL}?name=${dashboardName}`;
 
-  return await customFetch<CreateDashboardResponseDTO>({
+  const response = await customFetch<CreateDashboardResponseDTO>({
     url: settingsUrl,
     options: {
       method: HTTP_REQUEST.POST,
       headers: await getAuthHeaderOnly(),
     },
-    cacheKey: CacheKeys.DASHBOARDS,
   });
+  if (response.isSuccess) revalidateDashboards();
+  return response;
 };
 export const updateDashboard = async (
   dashboardId: number,
@@ -75,27 +83,29 @@ export const updateDashboard = async (
 ) => {
   const UPDATE_URL = `${API_DASHBOARD_UPDATE_URL}/${dashboardId}`;
   const authHeader = await getAuthHeaderOnly();
-  return await customFetch<ApiResponse<any>>({
+  const response = await customFetch<ApiResponse<any>>({
     url: UPDATE_URL,
     options: {
       method: HTTP_REQUEST.PUT,
       body: JSON.stringify({ name: dashboardName }),
     },
     headers: { ...authHeader, ...APPLICATION_JSON_V1 },
-    cacheKey: CacheKeys.DASHBOARDS,
   });
+  if (response.isSuccess) revalidateDashboards();
+  return response;
 };
 export const deleteDashboardAndTasks = async (dashboardId: number) => {
   const DELETE_URL = `${API_DASHBOARD_DELETE_URL}/${dashboardId}`;
   const authHeader = await getAuthHeaderOnly();
-  return await customFetch<ApiResponse<any>>({
+  const response = await customFetch<ApiResponse<any>>({
     url: DELETE_URL,
     options: {
       method: HTTP_REQUEST.DELETE,
     },
     headers: { ...authHeader, ...APPLICATION_JSON_V1 },
-    cacheKey: CacheKeys.DASHBOARDS,
   });
+  if (response.isSuccess) revalidateDashboards();
+  return response;
 };
 
 interface CreateDashboardResponseDTO {

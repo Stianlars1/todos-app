@@ -1,7 +1,5 @@
 import { createDashboard } from "@/app/actions/dashboards/fetch";
 import { updateUserSettings } from "@/app/actions/user/api";
-import { cacheInvalidate } from "@/app/lib/cache/cache";
-import { CacheKeys } from "@/app/lib/cache/keys";
 import { CustomForm } from "@/components/form/components/customForm/customForm";
 import {
   CustomInput,
@@ -52,12 +50,8 @@ export const CreateDashboard = ({ onClose }: { onClose: () => void }) => {
         return;
       }
 
-      if (updateResponse.success) {
-        cacheInvalidate({ cacheKey: CacheKeys.DASHBOARDS });
-      }
       setNewName("");
       toast.success("Dashboard created successfully", "bottomRight");
-      cacheInvalidate({ cacheKey: CacheKeys.DASHBOARDS });
       onClose();
       setLoading(false);
     }

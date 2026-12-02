@@ -1,7 +1,5 @@
 "use client";
 import { updateUserSettings } from "@/app/actions/user/api";
-import { cacheInvalidate } from "@/app/lib/cache/cache";
-import { CacheKeys } from "@/app/lib/cache/keys";
 import { useBrowserInfo } from "@/hooks/useBrowserInfo";
 import { useTranslations } from "next-intl";
 import { ReactNode } from "react";
@@ -26,14 +24,9 @@ export const DashboardHeader = ({
 
   const handleTabChange = async (index: number) => {
     setActiveTab(index);
-    const updateResponse = await updateUserSettings({
+    await updateUserSettings({
       isDashboardTabActive: index === DASHBOARD_TAB_INDEX,
     });
-
-    if (updateResponse.success) {
-      await cacheInvalidate({ cacheKey: CacheKeys.USER_SETTINGS });
-      await cacheInvalidate({ cacheKey: CacheKeys.USER_DETAILS });
-    }
   };
 
   return (

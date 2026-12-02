@@ -2,9 +2,26 @@
 import { Button } from "@stianlarsen/react-ui-kit";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { ReactElement, ReactNode, useCallback, useEffect, useRef } from "react";
+import {
+  ReactElement,
+  ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { MdClose } from "react-icons/md";
 import "./css/modal.css";
+
+type ModalProps = {
+  children: ReactNode | ReactNode[] | ReactElement | ReactElement[];
+  onClose?: () => void;
+  hasUnsavedChanges?: boolean;
+  replaceUrl?: boolean;
+  url?: string;
+  closeButton?: boolean;
+  className?: string;
+};
 
 export const Modal = ({
   onClose,
@@ -14,53 +31,38 @@ export const Modal = ({
   url = "",
   closeButton,
   className = "",
-}: {
-  children: ReactNode | ReactNode[] | ReactElement | ReactElement[];
-  onClose?: () => void;
-  hasUnsavedChanges?: boolean;
-  replaceUrl?: boolean;
-  url?: string;
-  closeButton?: boolean;
-  className?: string;
-}) => {
+}: ModalProps) => {
   const modalRef = useRef<HTMLDialogElement | null>(null);
+  const [confirmingClose, setConfirmingClose] = useState(false);
   const locale = useLocale();
   const router = useRouter();
   const text = useTranslations("general");
 
-  const closeModal = useCallback(() => {
-    if (hasUnsavedChanges) {
-      const userConfirmed = window.confirm(
-        text("tasks.CREATION.messages.UNSAVED_CHANGES"),
-      );
-      if (!userConfirmed) return;
-    }
-
+  const performClose = useCallback(() => {
     if (replaceUrl) {
       const nextUrl = url ? `/${locale}/${url}` : `/${locale}`;
       router.replace(nextUrl, undefined);
     }
-
     onClose?.();
-
-    // Close the native dialog if still mounted/open
     const el = modalRef.current;
     if (el?.open) el.close();
+  }, [replaceUrl, url, locale, router, onClose]);
 
-    document.body.removeAttribute("taskviewer-modal-open");
-  }, [hasUnsavedChanges, replaceUrl, url, locale, router, onClose, text]);
+  const requestClose = useCallback(() => {
+    if (hasUnsavedChanges) {
+      setConfirmingClose(true);
+      return;
+    }
+    performClose();
+  }, [hasUnsavedChanges, performClose]);
 
-  // Open the dialog ONCE on mount, do not re-focus on re-renders
   useEffect(() => {
     const el = modalRef.current;
     if (!el) return;
 
-    // Mark body so global shortcuts respect the modal
     document.body.setAttribute("taskviewer-modal-open", "true");
 
-    // Only open if not already open
     if (!el.open) {
-      // Keep dialog out of the tab order; don't steal focus
       el.setAttribute("tabindex", "-1");
       el.showModal();
     }
@@ -75,7 +77,7 @@ export const Modal = ({
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      closeModal();
+      requestClose();
     }
   };
 
@@ -92,14 +94,39 @@ export const Modal = ({
         <Button
           className="modal__closeButton"
           variant="icon"
-          onClick={closeModal}
+          onClick={requestClose}
           tabIndex={0}
         >
           <MdClose />
         </Button>
       )}
-      <div className="modal__backdrop-clickable" onClick={closeModal} />
+      <div className="modal__backdrop-clickable" onClick={requestClose} />
       {children}
+      {confirmingClose && (
+        <div
+          className="modal__confirm-overlay"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="modal-confirm-title"
+        >
+          <div className="modal__confirm-box">
+            <p id="modal-confirm-title">
+              {text("tasks.CREATION.messages.UNSAVED_CHANGES")}
+            </p>
+            <div className="modal__confirm-actions">
+              <Button
+                variant="secondary"
+                onClick={() => setConfirmingClose(false)}
+              >
+                {text("tasks.CREATION.messages.KEEP_EDITING")}
+              </Button>
+              <Button variant="primary" onClick={performClose}>
+                {text("tasks.CREATION.messages.DISCARD_CHANGES")}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </dialog>
   );
 };

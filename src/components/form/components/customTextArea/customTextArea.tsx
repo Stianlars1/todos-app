@@ -12,29 +12,34 @@ interface CustomTextAreaProps
   width?: "100%" | "fit-content";
 }
 
+const adjustHeight = (el: HTMLTextAreaElement) => {
+  el.style.height = "auto";
+  el.style.height = el.scrollHeight === 0 ? "fit-content" : `${el.scrollHeight}px`;
+};
+
 export const CustomTextArea = ({ width, ...props }: CustomTextAreaProps) => {
   const customStyle: CSSProperties = width
-    ? { width: width, height: "fit-content" }
+    ? { width, height: "fit-content" }
     : {};
 
   const textAreaRef = useRef<HTMLTextAreaElement>(null);
 
+  // Attach the resize listener once; <textarea> dispatches `input` on user typing.
   useEffect(() => {
-    const textArea = textAreaRef.current;
-    if (textArea) {
-      const adjustHeight = () => {
-        textArea.style.height = "auto"; // Reset height to auto
-        textArea.style.height = `${
-          textArea.scrollHeight === 0
-            ? "fit-content"
-            : `${textArea.scrollHeight}px`
-        }`; // Set height to scrollHeight
-      };
-      adjustHeight(); // Adjust height on mount
-      textArea.addEventListener("input", adjustHeight); // Adjust height on input
-      return () => textArea.removeEventListener("input", adjustHeight); // Cleanup
-    }
-  }, [props]);
+    const el = textAreaRef.current;
+    if (!el) return;
+    const handler = () => adjustHeight(el);
+    adjustHeight(el);
+    el.addEventListener("input", handler);
+    return () => el.removeEventListener("input", handler);
+  }, []);
+
+  // Re-measure when the controlled value changes from the outside (reset, load).
+  useEffect(() => {
+    const el = textAreaRef.current;
+    if (el) adjustHeight(el);
+  }, [props.value]);
+
   return (
     <textarea
       ref={textAreaRef}

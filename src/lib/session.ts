@@ -5,7 +5,6 @@ import {
   COOKIE_ACCESS_TOKEN,
   COOKIE_OPTIONS,
   COOKIE_REFRESH_TOKEN,
-  COOKIE_SESSION_TOKEN,
   COOKIE_USER_TOKEN,
   REFRESH_TOKEN_COOKIE_MAX_AGE,
   USER_TOKEN_COOKIE_MAX_AGE,
@@ -30,16 +29,6 @@ export async function createSession(
     ...COOKIE_OPTIONS,
     maxAge: REFRESH_TOKEN_COOKIE_MAX_AGE,
   });
-
-  cookieStore.set(
-    COOKIE_SESSION_TOKEN,
-    JSON.stringify({ accessToken, refreshToken }),
-    {
-      ...COOKIE_OPTIONS,
-      maxAge: REFRESH_TOKEN_COOKIE_MAX_AGE,
-    },
-  );
-
   cookieStore.set(COOKIE_USER_TOKEN, JSON.stringify(user), {
     ...COOKIE_OPTIONS,
     maxAge: USER_TOKEN_COOKIE_MAX_AGE,
@@ -61,21 +50,13 @@ export async function deleteSession(calledFrom?: string) {
   cookieStore.set(COOKIE_ACCESS_TOKEN, "", { path: "/", maxAge: 0 });
   cookieStore.set(COOKIE_REFRESH_TOKEN, "", { path: "/", maxAge: 0 });
   cookieStore.set(COOKIE_USER_TOKEN, "", { path: "/", maxAge: 0 });
-  cookieStore.set("session", "", { path: "/", maxAge: 0 });
   console.info(`Session deleted${calledFrom ? ` from ${calledFrom}` : ""}`);
   return true;
 }
 
 export const deleteSessionBoolean = async () => {
   const cookieStore = await cookies();
-
-  if (!cookieStore.get("session")) {
-    return false;
-  }
-  cookieStore.set(COOKIE_ACCESS_TOKEN, "", { path: "/", maxAge: 0 });
-  cookieStore.set(COOKIE_REFRESH_TOKEN, "", { path: "/", maxAge: 0 });
-  cookieStore.set(COOKIE_USER_TOKEN, "", { path: "/", maxAge: 0 });
-  cookieStore.set("session", "", { path: "/", maxAge: 0 });
-  cookieStore.delete("session");
+  if (!cookieStore.get(COOKIE_ACCESS_TOKEN)) return false;
+  await deleteSession("deleteSessionBoolean");
   return true;
 };

@@ -4,23 +4,14 @@ import { ColumnsAndTasks } from "@/types/todo";
 import styles from "./taskboard.module.scss";
 import responsiveStyles from "./responsiveStyles.module.scss";
 import { TYPE_COLUMN, TYPE_TASK } from "./utils";
-import {
-  closestCorners,
-  DndContext,
-  DragOverlay,
-  MouseSensor,
-  pointerWithin,
-  TouchSensor,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
+import { closestCorners, DndContext, DragOverlay, pointerWithin } from "@dnd-kit/core";
 
 import type {
   DragEndEvent,
   DragOverEvent,
   DragStartEvent,
 } from "@dnd-kit/core/dist/types";
-import { arrayMove, SortableContext } from "@dnd-kit/sortable";
+import { SortableContext } from "@dnd-kit/sortable";
 import { useEffect, useState } from "react";
 import { StatusCode, TodoDTO, TodoStatus } from "@/types/types";
 import { DraggableColumn } from "@/LandingPages/dashboardPage/components/dashboard/kanbanBoard/draggables/draggableColumn/draggableColumn";
@@ -35,17 +26,19 @@ import {
 import { toast } from "@/components/ui/toast/toast";
 import { SuspenseFallback } from "@/components/ui/suspenseFallback/suspenseFallback";
 import { useColumnHeadersTexts } from "@/LandingPages/dashboardPage/components/dashboard/utils";
-import { cacheInvalidate } from "@/app/lib/cache/cache";
-import { CacheKeys } from "@/app/lib/cache/keys";
 import { useBrowserInfo } from "@/hooks/useBrowserInfo";
 import { Props } from "@dnd-kit/core/dist/components/DndContext/DndContext";
-import {
-  LOCAL_STORAGE_COLUMN_IN_VIEW_ID,
-  useColumnInView,
-} from "@/LandingPages/dashboardPage/components/dashboard/kanbanBoard/hooks/useColumnInView";
+import { useColumnInView } from "@/LandingPages/dashboardPage/components/dashboard/kanbanBoard/hooks/useColumnInView";
 import { IconChevron } from "@/components/ui/icons/icons";
 import { useColumnsAndTasks } from "@/LandingPages/dashboardPage/components/dashboard/kanbanBoard/context/columnsAndTasksContext";
 import { cx } from "@/utils/cx";
+import {
+  reorderColumnsOnDragOver,
+  reorderTasksOnDragOver,
+} from "./kanbanDragLogic";
+import { paginateColumnIntoView, scrollElementImmediate } from "./kanbanScroll";
+import { useKanbanSensors } from "./hooks/useKanbanSensors";
+import { useRestoreColumnInView } from "./hooks/useRestoreColumnInView";
 
 export const KanbanBoard = ({
   userSettings,
@@ -86,43 +79,15 @@ export const KanbanBoard = ({
     setTasks(columnsAndTasks.tasks);
   }, [columnsAndTasks.tasks]);
 
+  useRestoreColumnInView();
   useEffect(() => {
     setIsMounted(true);
-
-    if (LOCAL_STORAGE_COLUMN_IN_VIEW_ID in localStorage) {
-      const columnInViewId = localStorage.getItem(
-        LOCAL_STORAGE_COLUMN_IN_VIEW_ID,
-      );
-      if (columnInViewId) {
-        document.getElementById(columnInViewId)?.scrollIntoView({
-          behavior: "smooth",
-          block: "center",
-          inline: "center", // start // nearest?
-        });
-      }
-    }
-
     if (userSettings.activeDashboardId) {
       setActiveDashboardId(userSettings.activeDashboardId);
     }
   }, []);
 
-  const mouseSensor = useSensor(MouseSensor, {
-    activationConstraint: {
-      distance: 8, // For desktop, this is fine
-    },
-  });
-
-  const touchSensor = useSensor(TouchSensor, {
-    activationConstraint: {
-      // Require longer press + movement for touch devices
-      delay: 250, // Start with a delay
-      tolerance: 5, // Allow small unintentional movements during delay
-      distance: 15, // Then require significant movement
-    },
-  });
-
-  const sensors = useSensors(mouseSensor, touchSensor);
+  const sensors = useKanbanSensors();
 
   const handleDragStart = (event: DragStartEvent) => {
     const { active } = event;
@@ -157,120 +122,22 @@ export const KanbanBoard = ({
     const isMobileViewport =
       (typeof window !== "undefined" && window.innerWidth <= 600) || isMobile;
 
-    // Handle column drag
     if (active.data.current?.type === TYPE_COLUMN) {
-      const activeColumnId = active.data.current.column;
-      const overData = over.data.current;
-
-      // Determine target column id based on what we're dragging over
-      const targetColumnId =
-        overData?.type === TYPE_TASK
-          ? (overData.task as TodoDTO).status.statusCode
-          : (over.id as StatusCode);
-
-      // Skip if trying to drop on itself
-      if (activeColumnId === targetColumnId) {
-        return;
-      }
-
-      const activeIndex = columns.findIndex((col) => col === activeColumnId);
-      const targetIndex = columns.findIndex((col) => col === targetColumnId);
-
-      // Validate indexes
-      if (activeIndex === -1 || targetIndex === -1) {
-        console.warn("Invalid column indexes:", { activeIndex, targetIndex });
-        return;
-      }
-
-      setColumns(arrayMove(columns, activeIndex, targetIndex));
-
-      // Handle mobile scrolling
-      if (isMobileViewport) {
-        requestAnimationFrame(() => {
-          const columnElement = document.getElementById(activeColumnId);
-          if (columnElement) {
-            columnElement.scrollTo({
-              behavior: "auto",
-              left: columnElement.offsetLeft,
-            });
-          }
-        });
-      }
+      const nextColumns = reorderColumnsOnDragOver(columns, event);
+      if (nextColumns) setColumns(nextColumns);
+      if (isMobileViewport)
+        scrollElementImmediate(active.data.current.column as StatusCode);
+      return;
     }
 
-    // Handle task drag
     if (active.data.current?.type === TYPE_TASK) {
-      const activeTask = active.data.current.task as TodoDTO;
-      const overType = over.data.current?.type;
-
-      // Handle dragging over a column
-      if (overType === TYPE_COLUMN) {
-        const targetColumnStatus = over.id as StatusCode;
-
-        setTasks((currentTasks) => {
-          const activeIndex = currentTasks.findIndex(
-            (task) => task.todoId === activeTask.todoId,
-          );
-
-          if (activeIndex === -1) return currentTasks;
-
-          const updatedTask = {
-            ...currentTasks[activeIndex],
-            status: getStatusByCode(targetColumnStatus),
-          };
-
-          const newTasks = [...currentTasks];
-          newTasks[activeIndex] = updatedTask;
-          return newTasks;
-        });
-
-        // Handle mobile scrolling for tasks
-        if (isMobileViewport) {
-          requestAnimationFrame(() => {
-            const taskElement = document.getElementById(
-              activeTask.todoId.toString(),
-            );
-            if (taskElement) {
-              taskElement.scrollTo({
-                behavior: "auto",
-                left: taskElement.offsetLeft,
-              });
-            }
-          });
-        }
-      }
-
-      // Handle dragging over another task
-      if (overType === TYPE_TASK) {
-        const overTask = over.data.current?.task as TodoDTO;
-
-        setTasks((currentTasks) => {
-          const activeIndex = currentTasks.findIndex(
-            (task) => task.todoId === activeTask.todoId,
-          );
-          const overIndex = currentTasks.findIndex(
-            (task) => task.todoId === overTask.todoId,
-          );
-
-          if (activeIndex === -1 || overIndex === -1) return currentTasks;
-
-          // Moving to a different column
-          if (activeTask.status.statusCode !== overTask.status.statusCode) {
-            const updatedTask = {
-              ...currentTasks[activeIndex],
-              status: getStatusByCode(overTask.status.statusCode),
-            };
-
-            const newTasks = currentTasks.filter(
-              (task) => task.todoId !== activeTask.todoId,
-            );
-            newTasks.splice(overIndex, 0, updatedTask);
-            return newTasks;
-          }
-
-          // Reordering within the same column
-          return arrayMove(currentTasks, activeIndex, overIndex);
-        });
+      setTasks((currentTasks) => {
+        const next = reorderTasksOnDragOver(currentTasks, event);
+        return next ?? currentTasks;
+      });
+      if (isMobileViewport && over.data.current?.type === TYPE_COLUMN) {
+        const draggedTask = active.data.current.task as TodoDTO;
+        scrollElementImmediate(draggedTask.todoId.toString());
       }
     }
   };
@@ -321,7 +188,6 @@ export const KanbanBoard = ({
 
     try {
       await updateColumnDisplayOrder(newDisplayOrder);
-      await cacheInvalidate({ cacheKey: CacheKeys.CATEGORIZED_TODOS });
       toast.success("Column order updated", "bottomRight");
     } catch (error) {
       console.error("Failed to update column order", error);
@@ -441,26 +307,7 @@ export const KanbanBoard = ({
       : { collisionDetection: closestCorners };
 
   const handleNativeColumnPagination = (direction: "left" | "right") => {
-    const convertedIndex = columnInViewIndex - 1;
-    if (direction === "left") {
-      if (columnInViewIndex === 1) {
-        return;
-      }
-      document.getElementById(columns[convertedIndex - 1])?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-        inline: "nearest",
-      });
-    } else {
-      if (columnInViewIndex === columns.length) {
-        return;
-      }
-      document.getElementById(columns[convertedIndex + 1])?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-        inline: "nearest", // start // nearest?
-      });
-    }
+    paginateColumnIntoView(columns, columnInViewIndex, direction);
   };
 
   return (

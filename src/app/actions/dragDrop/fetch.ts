@@ -1,5 +1,7 @@
 "use server";
 
+import { revalidateTag } from "next/cache";
+import { CacheKeys } from "@/app/lib/cache/keys";
 import { customFetch, FetchState } from "@/utils/fetch/customFetch";
 import { APPLICATION_JSON_V1, HTTP_REQUEST } from "@/utils/fetch/fetch";
 import {
@@ -14,6 +16,19 @@ import {
   UpdateTaskSortIndexProps,
 } from "./types";
 
+const TODO_MUTATION_TAGS = [
+  CacheKeys.CATEGORIZED_TODOS,
+  CacheKeys.ALL_TODOS,
+  CacheKeys.TODOS_TODAY,
+  CacheKeys.ALL_TAGS,
+  CacheKeys.TODOS_BY_TAGNAME,
+  CacheKeys.ALL_TASKS_AND_TAGS_GROUPED,
+] as const;
+
+const revalidateTodoTags = () => {
+  for (const tag of TODO_MUTATION_TAGS) revalidateTag(tag);
+};
+
 export const updateTaskSortIndex = async (
   updatedTask: UpdateTaskSortIndexProps,
 ) => {
@@ -26,6 +41,7 @@ export const updateTaskSortIndex = async (
     headers: APPLICATION_JSON_V1,
   });
 
+  if (response.isSuccess) revalidateTodoTags();
   return response;
 };
 
@@ -39,8 +55,7 @@ export const moveTask = async (movedTask: MoveTaskProps) => {
     headers: APPLICATION_JSON_V1,
   });
 
-  console.log(response);
-
+  if (response.isSuccess) revalidateTodoTags();
   return response;
 };
 
@@ -54,15 +69,14 @@ export const deleteTask = async (todoId: number) => {
     headers: APPLICATION_JSON_V1,
   });
 
-  console.table(response.error);
-
+  if (response.isSuccess) revalidateTodoTags();
   return response;
 };
 
 export const updateColumnDisplayOrder = async (
   columns: UpdateColumnOrderDTO[],
 ) => {
-  return await customFetch<FetchState<undefined>>({
+  const response = await customFetch<FetchState<undefined>>({
     url: API_DRAG_DROP_CATEGORIZED_UPDATE_ORDER,
     options: {
       method: HTTP_REQUEST.PUT,
@@ -70,4 +84,7 @@ export const updateColumnDisplayOrder = async (
     },
     headers: APPLICATION_JSON_V1,
   });
+
+  if (response.isSuccess) revalidateTodoTags();
+  return response;
 };

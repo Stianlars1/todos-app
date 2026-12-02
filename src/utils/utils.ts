@@ -1,5 +1,6 @@
 import { StatusCode, TodoDTO, TodoStatus } from "@/types/types";
-import moment from "moment-timezone";
+import { format } from "date-fns";
+import { formatInTimeZone } from "date-fns-tz";
 
 export const handleCloseNav = () => {
   const isOpen = document.body.getAttribute("data-nav-open");
@@ -18,14 +19,8 @@ export const formatDate = (
   date: Date | string,
   timezone: string = "UTC",
 ): string => {
-  const d = moment.tz(date, timezone);
-
-  const month = d.format("MM");
-  const day = d.format("DD");
-  const year = d.format("YYYY");
-
-  const result = `${year}-${month}-${day}`;
-  return result;
+  const d = typeof date === "string" ? new Date(date) : date;
+  return formatInTimeZone(d, timezone, "yyyy-MM-dd");
 };
 
 export const compareDates = (date1: string, date2: string): boolean => {
@@ -58,8 +53,12 @@ export function cleanArray(arr: any[]) {
 }
 
 export const normalizeDate = (date: Date, timezone = "UTC") => {
-  const d = moment.tz(date, timezone).set({ hour: 23, minute: 59, second: 59 });
-  return d.format("YYYY-MM-DDTHH:mm:ss");
+  // Snap to end-of-day in the given timezone, matching prior moment behavior.
+  const dayInTz = formatInTimeZone(date, timezone, "yyyy-MM-dd");
+  // Construct a date at 23:59:59 interpreted in UTC to match the old output shape
+  // (the old code formatted without a TZ offset, producing a naive local string).
+  const endOfDay = new Date(`${dayInTz}T23:59:59`);
+  return format(endOfDay, "yyyy-MM-dd'T'HH:mm:ss");
 };
 
 export const sortTasks = (tasks: TodoDTO[]) => {

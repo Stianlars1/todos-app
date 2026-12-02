@@ -1,6 +1,4 @@
 import { updateDashboard } from "@/app/actions/dashboards/fetch";
-import { cacheInvalidate } from "@/app/lib/cache/cache";
-import { CacheKeys } from "@/app/lib/cache/keys";
 import { CustomForm } from "@/components/form/components/customForm/customForm";
 import {
   CustomInput,
@@ -58,7 +56,6 @@ export const UpdateDashboardModal = ({
 
       setNewName("");
       toast.success("Dashboard updated", "bottomRight");
-      cacheInvalidate({ cacheKey: CacheKeys.DASHBOARDS });
       onClose();
       setLoading(false);
     }

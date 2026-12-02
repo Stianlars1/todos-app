@@ -3,8 +3,11 @@ import { createTodo } from "@/app/actions/todos/fetch";
 import { Priority, StatusId } from "@/app/actions/todos/types";
 import { UserSettings } from "@/app/actions/user/types";
 import { DashboardOnlyType } from "@/LandingPages/dashboardPage/components/dashboard/dashboardSwitch/switchUtils";
+import { SelectStatus } from "@/components/ui/taskviewer/taskviewer/components/selectStatus";
+import { TaskDashboard } from "@/components/ui/taskviewer/taskviewer/components/taskDashboard";
+import { TaskPriority } from "@/components/ui/taskviewer/taskviewer/components/taskPriority";
 import { useTranslations } from "next-intl";
-import { useActionState, useState } from "react";
+import { ChangeEvent, useActionState, useState } from "react";
 import { CustomForm } from "../form/components/customForm/customForm";
 import {
   CustomInput,
@@ -20,140 +23,54 @@ import { ConfirmCreateTaskButton } from "./components/createTaskButton";
 import "./css/createTask.css";
 import styles from "./css/dashboardSelect.module.css";
 
+type CreateTaskProps = {
+  userSettings: UserSettings;
+  dashboards: DashboardOnlyType[] | null;
+  onClose: () => void;
+};
+
 export const CreateTask = ({
   userSettings,
   dashboards,
   onClose,
-}: {
-  userSettings: UserSettings;
-  dashboards: DashboardOnlyType[] | null;
-  onClose: () => void;
-}) => {
+}: CreateTaskProps) => {
   const [state, dispatch] = useActionState(createTodo, undefined);
 
   const [content, setContent] = useState<string>("");
   const [statusId, setStatusId] = useState<StatusId>(StatusId.CREATED);
   const [priority, setPriority] = useState<Priority>(Priority.MEDIUM);
   const [selectedDashboardIds, setSelectedDashboardIds] = useState<number[]>(
-    userSettings && userSettings.activeDashboardId
+    userSettings?.activeDashboardId
       ? [userSettings.activeDashboardId]
-      : dashboards
-        ? dashboards?.filter((d) => d.isDefault).map((d) => d.dashboardId)
-        : [],
+      : (dashboards?.filter((d) => d.isDefault).map((d) => d.dashboardId) ??
+        []),
   );
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
-  const text = useTranslations("general");
   const dashboardText = useTranslations("TodayPage.taskViewer");
   const createText = useTranslations("Create-task");
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const toastText = useTranslations("Toasts");
-  const handleInputChange = () => {
-    setHasUnsavedChanges(true);
+
+  const markDirty = () => setHasUnsavedChanges(true);
+
+  const handleStatusChange = (e: ChangeEvent<HTMLSelectElement>) => {
+    setStatusId(Number(e.target.value) as StatusId);
+    markDirty();
   };
 
-  const SelectStatus = () => {
-    const handleOnChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-      const selectedValue = parseInt(e.target.value, 10);
-      setStatusId(selectedValue as StatusId);
-      handleInputChange();
-    };
-
-    return (
-      <select
-        id="statusId"
-        name="statusId"
-        value={statusId || ""} // Fallback to the empty string if statusId is undefined
-        onChange={handleOnChange}
-      >
-        <option defaultValue={""} value={""} disabled>
-          {text("tasks.status.selectStatus")}
-        </option>
-        <option value={StatusId.CREATED}>{text("tasks.status.CREATED")}</option>
-        <option value={StatusId.ON_HOLD}>{text("tasks.status.ON_HOLD")}</option>
-        <option value={StatusId.PENDING}>{text("tasks.status.PENDING")}</option>
-        <option value={StatusId.IN_PROGRESS}>
-          {text("tasks.status.IN_PROGRESS")}
-        </option>
-        <option value={StatusId.COMPLETED}>
-          {text("tasks.status.COMPLETED")}
-        </option>
-        <option value={StatusId.CANCELLED}>
-          {text("tasks.status.CANCELLED")}
-        </option>
-        <option value={StatusId.DELETED}>{text("tasks.status.DELETED")}</option>
-      </select>
-    );
+  const handlePriorityChange = (e: ChangeEvent<HTMLSelectElement>) => {
+    setPriority(e.target.value as Priority);
+    markDirty();
   };
 
-  const TaskPriority = () => {
-    const handleOnChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-      setPriority(e.target.value as Priority);
-      handleInputChange();
-    };
-
-    return (
-      <select
-        id="priority"
-        name="priority"
-        value={priority || ""} // Fallback to the empty string if priority is undefined
-        onChange={handleOnChange}
-      >
-        <option value={Priority.LOW}>{text("tasks.priority.LOW")}</option>
-        <option value={Priority.MEDIUM}>{text("tasks.priority.MEDIUM")}</option>
-        <option value={Priority.HIGH}>{text("tasks.priority.HIGH")}</option>
-      </select>
-    );
-  };
-
-  const TaskDashboard = () => {
-    const handleDashboardSelectsOnChange = (
-      e: React.ChangeEvent<HTMLSelectElement>,
-    ) => {
-      const options = e.target.options;
-      const selectedIds: number[] = [];
-
-      for (let i = 0; i < options.length; i++) {
-        if (options[i].selected) {
-          selectedIds.push(parseInt(options[i].value, 10));
-        }
-      }
-
-      setSelectedDashboardIds(selectedIds);
-    };
-
-    return (
-      <>
-        <select
-          id="dashboardIds"
-          name="dashboardIds"
-          multiple
-          value={selectedDashboardIds.map(String)}
-          onChange={handleDashboardSelectsOnChange}
-          className={styles.dashboardSelect}
-        >
-          <>
-            {dashboards &&
-              dashboards.map((dashboard) => {
-                return (
-                  <option
-                    className={styles.dashboardOption}
-                    key={dashboard.dashboardId}
-                    value={dashboard.dashboardId}
-                  >
-                    {dashboard.name}
-                  </option>
-                );
-              })}
-          </>
-        </select>
-      </>
-    );
+  const handleDashboardChange = (ids: number[]) => {
+    setSelectedDashboardIds(ids);
+    markDirty();
   };
 
   if (state && "isSuccess" in state && state.isSuccess) {
     toast.success(toastText("TASK_CREATED"), "bottomRight");
-
-    onClose && onClose();
+    onClose?.();
   }
 
   if (state && "isError" in state && state.isError) {
@@ -182,7 +99,7 @@ export const CreateTask = ({
               id="title"
               name="title"
               required
-              onChange={handleInputChange}
+              onChange={markDirty}
             />
           </CustomInputLabelWrapper>
 
@@ -196,25 +113,13 @@ export const CreateTask = ({
               id="description"
               name="description"
               className="custom-text-area"
-              onChange={handleInputChange}
+              onChange={markDirty}
             />
           </CustomInputLabelWrapper>
 
           <div className="selects">
-            <CustomInputLabelWrapper>
-              <CustomInputLabel>
-                {createText("form.status.label")}
-              </CustomInputLabel>
-              <SelectStatus />
-            </CustomInputLabelWrapper>
-
-            <CustomInputLabelWrapper>
-              <CustomInputLabel>
-                {createText("form.priority.label")}
-              </CustomInputLabel>
-
-              <TaskPriority />
-            </CustomInputLabelWrapper>
+            <SelectStatus value={statusId} onChange={handleStatusChange} />
+            <TaskPriority value={priority} onChange={handlePriorityChange} />
 
             <CustomInputLabelWrapper>
               <CustomInputLabel htmlFor="dueDate">
@@ -225,7 +130,7 @@ export const CreateTask = ({
                 placeholder={createText("form.dueDate.placeholder")}
                 id="dueDate"
                 name="dueDate"
-                onChange={handleInputChange}
+                onChange={markDirty}
               />
             </CustomInputLabelWrapper>
 
@@ -236,8 +141,11 @@ export const CreateTask = ({
               <p className={styles.dashboardSelectDescription}>
                 {dashboardText("formDashboardSelectDescription")}
               </p>
-
-              <TaskDashboard />
+              <TaskDashboard
+                dashboards={dashboards}
+                selectedIds={selectedDashboardIds}
+                onChange={handleDashboardChange}
+              />
             </CustomInputLabelWrapper>
           </div>
 
@@ -248,7 +156,7 @@ export const CreateTask = ({
             <TextEditor
               content={content}
               setContent={setContent}
-              onChange={() => handleInputChange()}
+              onChange={markDirty}
             />
             {content && (
               <input
@@ -258,6 +166,7 @@ export const CreateTask = ({
                 type="text"
                 id="content"
                 name="content"
+                readOnly
               />
             )}
           </CustomInputLabelWrapper>
@@ -271,7 +180,7 @@ export const CreateTask = ({
               placeholder="Tags"
               id="tags"
               name="tags"
-              onChange={() => handleInputChange()}
+              onChange={markDirty}
             />
           </CustomInputLabelWrapper>
           <div className="create-task__footer">

@@ -1,10 +1,21 @@
 "use server";
 
+<<<<<<< Updated upstream
 import {cookies} from "next/headers";
 import {cache} from "react";
 import {isTokenExpired} from "@/middlewareUtils";
 import {COOKIE_ACCESS_TOKEN, COOKIE_USER_TOKEN,} from "@/utils/cookiesConstants";
 import {AuthUser} from "@/types/auth";
+=======
+import { cookies } from "next/headers";
+import { cache } from "react";
+import { isTokenExpired } from "@/utils/token";
+import {
+  COOKIE_ACCESS_TOKEN,
+  COOKIE_USER_TOKEN,
+} from "@/utils/cookiesConstants";
+import { AuthUser } from "@/types/auth";
+>>>>>>> Stashed changes
 
 export const verifySession = cache(async () => {
   const cookieStore = await cookies();

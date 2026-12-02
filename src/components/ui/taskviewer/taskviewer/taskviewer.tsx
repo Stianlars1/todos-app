@@ -1,15 +1,12 @@
 "use client";
-import { updateTodo, updateTodoForm } from "@/app/actions/todos/fetch";
-import { Priority, StatusId, UpdatedTodoDTO } from "@/app/actions/todos/types";
-import { cacheInvalidate } from "@/app/lib/cache/cache";
-import { CacheKeys } from "@/app/lib/cache/keys";
-import { CustomForm } from "@/components/form/components/customForm/customForm";
-
+import { updateTodoForm } from "@/app/actions/todos/fetch";
+import { StatusId } from "@/app/actions/todos/types";
 import { UserSettings } from "@/app/actions/user/types";
+import { CustomForm } from "@/components/form/components/customForm/customForm";
 import {
   CustomInput,
   CustomInputLabel,
-  CustomInputLabelWrapper
+  CustomInputLabelWrapper,
 } from "@/components/form/components/customInput/customInput";
 import { CustomTextArea } from "@/components/form/components/customTextArea/customTextArea";
 import { FormContentWrapper } from "@/components/form/formContentWrapper";
@@ -20,29 +17,34 @@ import { SuspenseFallback } from "@/components/ui/suspenseFallback/suspenseFallb
 import { Tag } from "@/components/ui/tag/tags";
 import { toast } from "@/components/ui/toast/toast";
 import { DashboardOnlyTypeDTO } from "@/LandingPages/dashboardPage/components/dashboard/dashboardSwitch/switchUtils";
-import { TodoDTO } from "@/types/types";
-import { arraysEqual, formatDate, normalizeDate } from "@/utils/utils";
+import { formatDate } from "@/utils/utils";
 import { Button } from "@stianlarsen/react-ui-kit";
 import { useLocale, useTranslations } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
-import { CSSProperties, memo, Suspense, useActionState, useCallback, useEffect, useState } from "react";
+import {
+  CSSProperties,
+  memo,
+  Suspense,
+  useActionState,
+  useCallback,
+  useEffect,
+} from "react";
+import { SelectStatus } from "./components/selectStatus";
+import { TaskDashboard } from "./components/taskDashboard";
+import { TaskPriority } from "./components/taskPriority";
 import { UpdateTaskButton } from "./components/updateTaskButton";
 import styles from "./css/taskviewer.module.scss";
+import { useTaskMutations } from "./hooks/useTaskMutations";
+import { useTaskViewerAnimation } from "./hooks/useTaskViewerAnimation";
+import { useTaskViewerForm } from "./hooks/useTaskViewerForm";
 
-type UPDATE_TASK = {
-  isUpdating: boolean;
-  isError: boolean | undefined;
-  isSuccess: boolean | undefined;
-};
-
-const initialUseState: UpdatedTodoDTO = {
-  title: "",
-  description: "",
-  statusId: undefined,
-  priority: undefined,
-  tags: [],
-  dueDate: undefined,
-  content: undefined,
+type TaskViewerProps = {
+  taskId: string | null;
+  userSettings: UserSettings;
+  redirectUrl: string;
+  dashboards: DashboardOnlyTypeDTO[] | null;
+  onTaskLoaded?: () => void;
+  onClose?: () => void;
 };
 
 const TaskViewerComponent = ({
@@ -51,381 +53,84 @@ const TaskViewerComponent = ({
   dashboards,
   onTaskLoaded,
   onClose,
-}: {
-  taskId: string | null;
-  userSettings: UserSettings;
-  redirectUrl: string;
-  dashboards: DashboardOnlyTypeDTO[] | null;
-  onTaskLoaded?: () => void;
-  onClose?: () => void;
-}) => {
-  // Variables
+}: TaskViewerProps) => {
   const { task: taskDTO } = useFetchTask(taskId);
   const pathName = usePathname();
-
-  // STATES
-  const [formState, dispatch] = useActionState(updateTodoForm, undefined);
-  const [state, setState] = useState<UpdatedTodoDTO>(initialUseState);
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
-  const [content, setContent] = useState<string>(taskDTO?.content || "");
-  const [contentClicked, setContentClicked] = useState(false);
-  const [rawTagsInput, setRawTagsInput] = useState<string>("");
-
-  const [startAnimation, setStartAnimation] = useState(false);
-  const [endAnimation, setEndAnimation] = useState(false);
-
-  const [markAsCompletedState, setMarkAsCompletedState] = useState<UPDATE_TASK>(
-    { isUpdating: false, isError: undefined, isSuccess: undefined },
-  );
-
-  const [selectedDashboardIds, setSelectedDashboardIds] = useState<number[]>(
-    taskDTO && dashboards ? getActiveDashboardIds(taskDTO, dashboards) : [],
-  );
-
   const router = useRouter();
   const locale = useLocale();
-
   const text = useTranslations("TodayPage.taskViewer");
-  const textGeneral = useTranslations("general");
 
-  const closeModalOnESC = (event: any) => {
-    if (event.key === "Escape") {
-      handleClose();
-      setTimeout(() => {
-        document.body.setAttribute("taskviewer-modal-open", false.toString());
-      }, 500);
-    }
-  };
-  useEffect(() => {
-    if (document === undefined) return;
-    // close modal on ESC key
-    window.addEventListener("keydown", closeModalOnESC);
-    if (taskDTO) {
-      document.body.style.overflow = "hidden";
+  const [formActionState, dispatch] = useActionState(updateTodoForm, undefined);
+  const {
+    state,
+    content,
+    setContent,
+    contentClicked,
+    setContentClicked,
+    rawTagsInput,
+    hasUnsavedChanges,
+    setHasUnsavedChanges,
+    selectedDashboardIds,
+    handleOnChange,
+    handleDashboardChange,
+    handleCancel,
+    handleTextEditorChange,
+  } = useTaskViewerForm(taskDTO, dashboards);
 
-      document.body.setAttribute("taskviewer-modal-open", true.toString());
+  const closeAndNavigate = useCallback(() => {
+    if (onClose) onClose();
+    else router.replace(`/${locale}/${pathName}`, undefined);
+  }, [onClose, router, locale, pathName]);
 
-      if (onTaskLoaded) {
-        onTaskLoaded();
-      }
-      setState(mapDTOtoUpdatedTodoDTO(taskDTO));
-      setContent(taskDTO.content || "");
-      setRawTagsInput(taskDTO?.tags?.join(", "));
-      if (taskDTO && dashboards) {
-        const activeDashboardIds = getActiveDashboardIds(taskDTO, dashboards);
-        setSelectedDashboardIds(activeDashboardIds);
-      }
-
-      const startAnimationTimeout = setTimeout(() => {
-        setStartAnimation(true);
-      }, 50);
-
-      return () => {
-        setStartAnimation(false);
-        clearTimeout(startAnimationTimeout);
-        document.body.style.overflow = "auto";
-      };
-    } else {
-      document.body.style.overflow = "auto";
-    }
-
-    return () => {
-      document.body.style.overflow = "auto"; // Reset when component unmounts
-      window.removeEventListener("keydown", closeModalOnESC);
-    };
-  }, [taskDTO]);
-
-  useEffect(() => {
-    if (formState?.isSuccess) {
-      setHasUnsavedChanges(false);
-
-      if (formState.data?.data.status.statusId === StatusId.COMPLETED) {
-        handleClose();
-      }
-      cacheInvalidate({ cacheKey: CacheKeys.TODOS_TODAY });
-      cacheInvalidate({ cacheKey: CacheKeys.ALL_TODOS });
-      cacheInvalidate({ cacheKey: CacheKeys.CATEGORIZED_TODOS });
-      cacheInvalidate({ cacheKey: CacheKeys.ALL_TAGS });
-      cacheInvalidate({ cacheKey: CacheKeys.TODOS_BY_TAGNAME });
-      cacheInvalidate({ cacheKey: CacheKeys.ALL_TASKS_AND_TAGS_GROUPED });
-
-      toast.success(text("taskUpdated"), "bottomRight");
-    }
-  }, [formState?.isSuccess]);
-
-  const handleClose = useCallback(() => {
-    setEndAnimation(true);
-    setTimeout(() => {
-      setEndAnimation(false);
-      setStartAnimation(false);
-      document.body.setAttribute("taskviewer-modal-open", false.toString());
-      window.removeEventListener("keydown", closeModalOnESC);
-      if (onClose) {
-        onClose();
-      } else {
-        router.replace(`/${locale}/${pathName}`, undefined);
-      }
-    }, 350);
-
-    document.body.style.overflow = "auto"; // Reset when component unmounts
-  }, [locale, pathName, onClose, router]);
-
-  const handleMarkAsCompleted = useCallback(async () => {
-    if (!taskId) return;
-    setMarkAsCompletedState({
-      isUpdating: true,
-      isError: undefined,
-      isSuccess: undefined,
-    });
-    const updatedTask: UpdatedTodoDTO = { statusId: 3 };
-    const updateResponse = await updateTodo(taskId, updatedTask);
-    if (updateResponse.isError) {
-      setMarkAsCompletedState({
-        isUpdating: false,
-        isError: true,
-        isSuccess: false,
-      });
-    }
-
-    setMarkAsCompletedState({
-      isUpdating: false,
-      isError: false,
-      isSuccess: true,
-    });
-    router.replace(`/${locale}/today`, undefined);
-
-    cacheInvalidate({ cacheKey: CacheKeys.TODOS_TODAY });
-    cacheInvalidate({ cacheKey: CacheKeys.CATEGORIZED_TODOS });
-    cacheInvalidate({ cacheKey: CacheKeys.ALL_TODOS });
-    toast.success(text("markedAsCompleted"), "bottomRight");
-  }, [taskId, router, locale, text]);
-  const handleOnChange = useCallback(
-    (
-      e: React.ChangeEvent<
-        HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-      >,
-    ) => {
-      const { name, value } = e.target;
-
-      // Build next draft state without touching the DOM
-      let next: UpdatedTodoDTO;
-
-      if (name === "tags") {
-        const newTags = value
-          .split(",")
-          .map((t) => t.trim())
-          .filter(Boolean);
-        next = { ...state, tags: newTags };
-        setState(next);
-        setRawTagsInput(value);
-      } else if (name === "statusId") {
-        next = { ...state, statusId: Number(value) as StatusId };
-        setState(next);
-      } else if (name === "priority") {
-        next = { ...state, priority: (value as Priority) ?? undefined };
-        setState(next);
-      } else if (name === "dueDate") {
-        const valueDate = value ? normalizeDate(new Date(value)) : undefined;
-        next = { ...state, dueDate: valueDate as Date | undefined };
-        setState(next);
-      } else {
-        // title, description, any other text inputs
-        next = { ...state, [name]: value };
-        setState(next);
-      }
-
-      // Compute "dirty" vs original task without relying on the DOM
-      const titleChanged = next.title !== taskDTO?.title;
-      const descriptionChanged = next.description !== taskDTO?.description;
-      const statusChanged =
-        (next.statusId ?? "").toString() !==
-        taskDTO?.status.statusId.toString();
-      const priorityChanged =
-        (next.priority ?? "").toString().toLocaleUpperCase() !==
-        (taskDTO?.priority ?? "").toString().toLocaleUpperCase();
-      const dueDateChanged =
-        (next.dueDate ?? undefined) !==
-        (taskDTO?.dueDate
-          ? normalizeDate(new Date(taskDTO.dueDate))
-          : undefined);
-      const tagsChanged = !arraysEqual(
-        next.tags as any[],
-        (taskDTO?.tags ?? []) as any[],
-      );
-
-      setHasUnsavedChanges(
-        titleChanged ||
-          descriptionChanged ||
-          statusChanged ||
-          priorityChanged ||
-          dueDateChanged ||
-          tagsChanged,
-      );
+  const { startAnimation, endAnimation, triggerClose } = useTaskViewerAnimation(
+    {
+      isTaskLoaded: !!taskDTO,
+      onClose: closeAndNavigate,
     },
-    [state, taskDTO],
   );
 
-  const SelectStatus = () => {
-    const handleOnChangeStatus = (e: React.ChangeEvent<HTMLSelectElement>) => {
-      handleOnChange(e);
-    };
+  // Notify consumers after the task is fetched.
+  useEffect(() => {
+    if (taskDTO && onTaskLoaded) onTaskLoaded();
+  }, [taskDTO, onTaskLoaded]);
 
-    return (
-      <CustomInputLabelWrapper>
-        <CustomInputLabel htmlFor="statusId">
-          {textGeneral("tasks.status.label")}
-        </CustomInputLabel>
-
-        <select
-          id="statusId"
-          name="statusId"
-          value={state.statusId || ""} // Fallback to the empty string if statusId is undefined
-          onChange={handleOnChangeStatus}
-          className={styles.customSelect}
-        >
-          <option defaultValue={state.statusId} disabled>
-            Select status
-          </option>
-          <option value={StatusId.CREATED}>
-            {textGeneral("tasks.status.CREATED")}
-          </option>
-          <option value={StatusId.ON_HOLD}>
-            {textGeneral("tasks.status.ON_HOLD")}
-          </option>
-          <option value={StatusId.PENDING}>
-            {textGeneral("tasks.status.PENDING")}
-          </option>
-          <option value={StatusId.IN_PROGRESS}>
-            {textGeneral("tasks.status.IN_PROGRESS")}
-          </option>
-          <option value={StatusId.COMPLETED}>
-            {textGeneral("tasks.status.COMPLETED")}
-          </option>
-          <option value={StatusId.CANCELLED}>
-            {textGeneral("tasks.status.CANCELLED")}
-          </option>
-          <option value={StatusId.DELETED}>
-            {textGeneral("tasks.status.DELETED")}
-          </option>
-        </select>
-      </CustomInputLabelWrapper>
-    );
-  };
-
-  const TaskPriority = () => {
-    const handleOnChangePriority = (
-      e: React.ChangeEvent<HTMLSelectElement>,
-    ) => {
-      handleOnChange(e);
-    };
-
-    return (
-      <CustomInputLabelWrapper>
-        <CustomInputLabel htmlFor="priority">
-          {textGeneral("tasks.priority.label")}
-        </CustomInputLabel>
-        <select
-          id="priority"
-          name="priority"
-          className={styles.customSelect}
-          value={state.priority?.toLocaleUpperCase() || ""}
-          onChange={handleOnChangePriority}
-        >
-          <option value={Priority.LOW}>
-            {textGeneral("tasks.priority.LOW")}
-          </option>
-          <option value={Priority.MEDIUM}>
-            {textGeneral("tasks.priority.MEDIUM")}
-          </option>
-          <option value={Priority.HIGH}>
-            {textGeneral("tasks.priority.HIGH")}
-          </option>
-        </select>
-      </CustomInputLabelWrapper>
-    );
-  };
-
-  const TaskDashboard = () => {
-    const handleDashboardSelectsOnChange = (
-      e: React.ChangeEvent<HTMLSelectElement>,
-    ) => {
-      const options = e.target.options;
-      const selectedIds: number[] = [];
-
-      for (let i = 0; i < options.length; i++) {
-        if (options[i].selected) {
-          selectedIds.push(parseInt(options[i].value, 10));
-        }
-      }
-
-      setSelectedDashboardIds(selectedIds);
-      if (taskDTO && taskDTO.dashboardIds) {
-        setHasUnsavedChanges(!arraysEqual(taskDTO?.dashboardIds, selectedIds));
-      } else {
-        setHasUnsavedChanges(true);
-      }
-    };
-
-    return (
-      <>
-        <select
-          id="dashboardIds"
-          name="dashboardIds"
-          multiple
-          size={(dashboards && dashboards.length) || 1}
-          value={selectedDashboardIds.map(String)}
-          onChange={handleDashboardSelectsOnChange}
-          className={styles.dashboardSelect}
-        >
-          <>
-            {dashboards &&
-              dashboards.map((dashboard) => {
-                return (
-                  <option
-                    className={styles.dashboardOption}
-                    key={dashboard.dashboardId}
-                    value={dashboard.dashboardId}
-                  >
-                    {dashboard.name}
-                  </option>
-                );
-              })}
-          </>
-        </select>
-      </>
-    );
-  };
-
-  const handleCancel = useCallback(() => {
-    if (taskDTO) {
-      setState(mapDTOtoUpdatedTodoDTO(taskDTO));
-    }
+  // Form success — server action owns cache invalidation; we only react to UI.
+  useEffect(() => {
+    if (!formActionState?.isSuccess) return;
     setHasUnsavedChanges(false);
-  }, [taskDTO]);
+    toast.success(text("taskUpdated"), "bottomRight");
+    if (formActionState.data?.data.status.statusId === StatusId.COMPLETED) {
+      triggerClose();
+    }
+  }, [
+    formActionState?.isSuccess,
+    formActionState?.data,
+    triggerClose,
+    setHasUnsavedChanges,
+    text,
+  ]);
 
-  const handleTextEditorChange = useCallback(() => {
-    setContentClicked(true);
+  const { markCompletedState, markAsCompleted, moveToTrash } =
+    useTaskMutations(taskId);
 
-    setHasUnsavedChanges(content !== taskDTO?.content);
-  }, [content, taskDTO]);
+  const handleMarkAsCompleted = useCallback(async () => {
+    const ok = await markAsCompleted();
+    if (!ok) return;
+    toast.success(text("markedAsCompleted"), "bottomRight");
+    router.replace(`/${locale}/today`, undefined);
+  }, [markAsCompleted, router, locale, text]);
 
   const handleMoveToTrash = useCallback(async () => {
-    if (!taskId) return;
-    const updatedTask: UpdatedTodoDTO = { statusId: 6 };
-    const updateResponse = await updateTodo(taskId, updatedTask);
-    if (updateResponse.isError) {
+    const ok = await moveToTrash();
+    if (!ok) {
       toast.error(text("errorMovingToTrash"), "bottomRight");
-    } else {
-      await cacheInvalidate({ cacheKey: CacheKeys.TODOS_TODAY });
-      await cacheInvalidate({ cacheKey: CacheKeys.ALL_TODOS });
-      await cacheInvalidate({ cacheKey: CacheKeys.CATEGORIZED_TODOS });
-      await cacheInvalidate({ cacheKey: CacheKeys.ALL_TAGS });
-      await cacheInvalidate({ cacheKey: CacheKeys.TODOS_BY_TAGNAME });
-      await cacheInvalidate({ cacheKey: CacheKeys.ALL_TASKS_AND_TAGS_GROUPED });
-      toast.success(text("movedToTrash"), "bottomRight");
-      router.replace(`/${locale}/${redirectUrl}`, undefined);
+      return;
     }
-  }, [taskId, router, locale, redirectUrl, text]);
+    toast.success(text("movedToTrash"), "bottomRight");
+    router.replace(`/${locale}/${redirectUrl}`, undefined);
+  }, [moveToTrash, router, locale, redirectUrl, text]);
+
+  const handleClose = triggerClose;
 
   return (
     <Suspense fallback={<SuspenseFallback fixed={false} />}>
@@ -440,8 +145,8 @@ const TaskViewerComponent = ({
         <div className={styles.topCTAwrapper}>
           <div className={styles.topCTAbuttonsWrapper}>
             <Button
-              loading={markAsCompletedState.isUpdating}
-              disabled={markAsCompletedState.isUpdating}
+              loading={markCompletedState.isUpdating}
+              disabled={markCompletedState.isUpdating}
               variant="primary"
               onClick={handleMarkAsCompleted}
               loadingText="updating status.."
@@ -451,8 +156,8 @@ const TaskViewerComponent = ({
             <Button
               variant="icon"
               className={`${styles.backButton} ${
-                markAsCompletedState.isSuccess && styles.success
-              } ${markAsCompletedState.isError && styles.error}`}
+                markCompletedState.isSuccess && styles.success
+              } ${markCompletedState.isError && styles.error}`}
               onClick={handleClose}
             >
               <CloseIcon />
@@ -518,14 +223,18 @@ const TaskViewerComponent = ({
                 {text("formDashboardSelectDescription")}
               </p>
 
-              <TaskDashboard />
+              <TaskDashboard
+                dashboards={dashboards}
+                selectedIds={selectedDashboardIds}
+                onChange={handleDashboardChange}
+              />
             </CustomInputLabelWrapper>
             <div className={styles.statusPriorityDueDateWrapper}>
               {state.statusId !== undefined && (
-                <SelectStatus key={state.statusId} />
+                <SelectStatus value={state.statusId} onChange={handleOnChange} />
               )}
               {state.priority !== undefined && (
-                <TaskPriority key={state.priority} />
+                <TaskPriority value={state.priority} onChange={handleOnChange} />
               )}
 
               {state && state.dueDate && (
@@ -633,7 +342,7 @@ const TaskViewerComponent = ({
             </div>
           )}
 
-          {!hasUnsavedChanges && state.statusId !== 6 && (
+          {!hasUnsavedChanges && state.statusId !== StatusId.DELETED && (
             <div className={styles.bottomButtons}>
               <Button
                 className={styles.delete}
@@ -652,25 +361,4 @@ const TaskViewerComponent = ({
   );
 };
 
-const mapDTOtoUpdatedTodoDTO = (taskDTO: TodoDTO) => {
-  return {
-    title: taskDTO?.title || "",
-    description: taskDTO?.description || "",
-    statusId: taskDTO?.status?.statusId ?? undefined,
-    priority: (taskDTO?.priority?.toLocaleUpperCase() as Priority) ?? undefined,
-    tags: taskDTO?.tags || [],
-    dueDate: taskDTO?.dueDate ?? undefined,
-    content: taskDTO?.content || "",
-    todoId: taskDTO?.todoId || "",
-  };
-};
-
-const getActiveDashboardIds = (
-  taskDTO: TodoDTO,
-  dashboards: DashboardOnlyTypeDTO[],
-) => {
-  return dashboards
-    .filter((dashboard) => taskDTO.dashboardIds.includes(dashboard.dashboardId))
-    .map((dashboard) => dashboard.dashboardId);
-};
 export const TaskViewer = memo(TaskViewerComponent);

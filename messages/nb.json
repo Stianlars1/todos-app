@@ -37,7 +37,6 @@
       }
     }
   },
-
   "Taskboard": {
     "header": {
       "title": "Mine oppgaver",
@@ -50,7 +49,6 @@
       },
       "createTask": "Opprett"
     },
-
     "filter": {
       "CREATED": "Opprettet",
       "PENDING": "Venter",
@@ -70,7 +68,6 @@
     },
     "emptyState": "Slipp oppgaver her"
   },
-
   "CreateDashboard": {
     "header": {
       "title": "Opprett nytt dashboard",
@@ -86,7 +83,6 @@
     },
     "create_dashboard": "Nytt dashboard"
   },
-
   "UpdateDashboard": {
     "header": {
       "title": "Oppdater dashboard",
@@ -106,19 +102,16 @@
     },
     "create_dashboard": "Oppdater dashboard"
   },
-
   "Buttons": {
     "logout": {
       "title": "Logg ut",
       "loadingTitle": "Logger ut..."
     },
-
     "login": {
       "title": "Logg inn",
       "loadingTitle": "Logger inn..."
     }
   },
-
   "Create-task": {
     "header": {
       "title": "Opprett oppgave",
@@ -170,7 +163,6 @@
       "loadingTitle": "Oppretter.."
     }
   },
-
   "Sidebar": {
     "Overview": "Oversikt",
     "Today": "I dag",
@@ -182,7 +174,6 @@
     "Logout": "Logg ut",
     "Tags": "Tagger"
   },
-
   "Categorized Todos": {
     "CREATED": "Opprettet",
     "PENDING": "Venter",
@@ -192,14 +183,12 @@
     "CANCELLED": "Avbrutt",
     "DELETED": "Slettet"
   },
-
   "TodayPage": {
     "header": {
       "title": "Oppgaver",
       "noTasksTitle": "Ingen oppgaver med frist i dag",
       "description": "Klikk på en oppgave for å se flere detaljer."
     },
-
     "taskViewer": {
       "task": "Oppgave",
       "placeholderTitle": "Gi oppgaven en tittel..",
@@ -224,12 +213,10 @@
       "formDashboardSelectDescription": "Velg dashboard(ene) oppgaven tilhører"
     }
   },
-
   "taskCard": {
     "due": "Frist",
     "updated": "Oppdatert"
   },
-
   "Search": {
     "placeholder": "Søk etter oppgaver",
     "close": "Close",
@@ -240,7 +227,6 @@
     "filterTags": "Tagger",
     "noResults": "Ingen treff på søket"
   },
-
   "SettingsPage": {
     "header": {
       "title": "Innstillinger"
@@ -250,7 +236,6 @@
       "Security": "Sikkerhet",
       "Preferences": "Preferanser"
     },
-
     "profile": {
       "firstname": {
         "label": "Fornavn",
@@ -270,7 +255,6 @@
       "userUpdatedSuccessfully": "Brukeren ble oppdatert",
       "emailConflict": "E-posten er allerede i bruk"
     },
-
     "security": {
       "password": {
         "title": "Endre passord",
@@ -296,7 +280,6 @@
         "savingChanges": "Lagrer.."
       }
     },
-
     "preferences": {
       "title": "Preferanser",
       "language": "Språk",
@@ -305,9 +288,10 @@
       "preferencesSaved": "Preferanser lagret"
     }
   },
-
   "TagsPage": {
-    "header": { "title": "Finn oppgaver etter tagger" },
+    "header": {
+      "title": "Finn oppgaver etter tagger"
+    },
     "tags": {
       "title": "Dine tagger"
     },
@@ -316,7 +300,6 @@
       "placeholder": "Søk etter tagger"
     }
   },
-
   "general": {
     "tasks": {
       "total_tasks": "Antall oppgaver",
@@ -338,16 +321,16 @@
         "selectStatus": "Velg status",
         "label": "Status"
       },
-
       "CREATION": {
         "messages": {
-          "UNSAVED_CHANGES": "Du har ulagrede endringer. Vil du forlate siden uten å lagre?"
+          "UNSAVED_CHANGES": "Du har ulagrede endringer. Vil du forlate siden uten å lagre?",
+          "DISCARD_CHANGES": "Forkast endringer",
+          "KEEP_EDITING": "Fortsett å redigere"
         }
       },
       "loading_tasks": "Laster oppgaver..",
       "loading_dashboard": "Laster dashboard.."
     },
-
     "buttons": {
       "save": "Lagre",
       "cancel": "Avbryt",
@@ -359,11 +342,9 @@
       "loading": "Laster.."
     }
   },
-
   "DashboardsPage": {
     "title": "Mine dashboard"
   },
-
   "DeleteAccount": {
     "header": {
       "title": "Slett konto",
