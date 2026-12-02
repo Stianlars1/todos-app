@@ -39,8 +39,10 @@ jobs:
     env:
       GITLEAKS_VERSION: 8.30.1
       GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
-      # A pull request: everything it adds to its base. A push: everything the push added.
-      RANGE_FROM: ${{ github.event.pull_request.base.sha || github.event.before }}
+      # A pull request: everything it adds to its base. A push to v2: everything on v2
+      # since its first commit, so a cancelled or replaced run leaves nothing unscanned.
+      # (The `env` context cannot be read here, so the commit is written out.)
+      RANGE_FROM: ${{ github.event.pull_request.base.sha || '6f4a97f874ecedbf4e42a812737c0d30c836169a' }}
       RANGE_TO: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
