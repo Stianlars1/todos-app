@@ -59,10 +59,7 @@ export async function registerUser(
 
   if (!response.ok) {
     // Only the status is logged: the body is empty and the request holds a password.
-    console.error(
-      "sign-up was refused by the API with status",
-      response.status,
-    );
+    console.error("sign-up failed with status", response.status);
     // A 5xx is the API or the proxy in front of it being down. Everything
     // else arrives as an empty 403, a taken email included, so the reason
     // cannot be told apart here.

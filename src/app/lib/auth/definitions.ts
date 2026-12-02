@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 // Names and e-mail are trimmed before they are checked, so "  " is not a name.
-// The password is never trimmed: sign-in sends it as typed, and a password
-// stored without its spaces would lock the user out.
+// The sign-up password is not trimmed: sign-in sends it as typed, and a
+// password stored without its spaces would lock the user out.
 export const SignupFormSchema = z.object({
   firstName: z
     .string()
