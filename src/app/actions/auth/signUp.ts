@@ -7,7 +7,11 @@ import { API_AUTH_SIGN_UP_URL, ROUTE_SIGN_IN } from "@/utils/urls";
 import { APPLICATION_JSON_V1, HTTP_REQUEST } from "@/utils/fetch/fetch";
 
 const verifyRecaptcha = async (token: string) => {
-  const secretKey = process.env.NEXT_PUBLIC_RECAPTCHA_SECRET_KEY;
+  // RECAPTCHA_SECRET_KEY is the name to use. The old NEXT_PUBLIC_ name is read
+  // as a fallback until the key has been rotated; remove it after that.
+  const secretKey =
+    process.env.RECAPTCHA_SECRET_KEY ||
+    process.env.NEXT_PUBLIC_RECAPTCHA_SECRET_KEY;
 
   const verificationUrl = `https://www.google.com/recaptcha/api/siteverify?secret=${secretKey}&response=${token}`;
 
