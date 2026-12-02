@@ -30,12 +30,10 @@ export const SignUpForm = () => {
   };
   return (
     <>
-      {state && state.errors && (
+      {state && state.errorMessage && (
         <FormError
           style={{ listStyleType: "none", margin: "0" }}
-          errorArray={Object.entries(state.errors).map(([, value]) =>
-            value.join(", "),
-          )}
+          errorArray={[state.errorMessage]}
         />
       )}
       <CustomForm action={dispatch}>
@@ -110,7 +108,7 @@ export const SignUpForm = () => {
           action="signup_page"
         />
 
-        <SignUpButton disabled={!!state?.errorMessage || !!state?.errors} />
+        <SignUpButton />
       </CustomForm>
     </>
   );

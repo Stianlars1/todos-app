@@ -1,7 +1,7 @@
 import { Button } from "@stianlarsen/react-ui-kit";
 import { useFormStatus } from "react-dom";
 
-export const SignUpButton = ({ disabled }: { disabled: boolean }) => {
+export const SignUpButton = () => {
   const { pending } = useFormStatus();
 
   return (
@@ -10,7 +10,7 @@ export const SignUpButton = ({ disabled }: { disabled: boolean }) => {
         variant="primary"
         type="submit"
         loading={pending}
-        disabled={pending || disabled}
+        disabled={pending}
         loadingText="Signing up..."
         id="login-signup-button"
         width="100%"
