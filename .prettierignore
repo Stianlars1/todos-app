@@ -1,0 +1,17 @@
+.next
+node_modules
+package-lock.json
+coverage
+test-results
+playwright-report
+public
+
+# Written and re-added by `next dev`.
+AGENTS.md
+next-env.d.ts
+
+# The message catalogs are carried over from the old app as they are.
+messages
+
+# Written by the shadcn CLI; kept as generated so `shadcn diff` stays readable.
+src/components/ui
