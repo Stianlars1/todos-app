@@ -13,5 +13,9 @@ test("the app answers and names itself", async ({ page }) => {
   await expect(
     page.getByRole("heading", { level: 1, name: "TaskBuddy" }),
   ).toBeVisible();
+  const fontFamily = await page.evaluate(
+    () => getComputedStyle(document.body).fontFamily,
+  );
+  expect(fontFamily).toContain("Geist");
   expect(errors).toEqual([]);
 });

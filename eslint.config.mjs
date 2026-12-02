@@ -4,16 +4,30 @@ import nextTs from "eslint-config-next/typescript";
 
 // Calendar days and instants are handled in one module (src/lib/date), so that
 // a due date never passes through a time zone by accident.
+const constructDate =
+  "Do not construct Date outside src/lib/date. Use the date module, or Date.now() for a timestamp.";
+const toIsoString =
+  "Do not use toISOString outside src/lib/date: it converts to UTC and shifts calendar days.";
+// Syntactic checks: an alias (`const D = Date`) or Reflect.construct gets past them.
 const dateRules = [
+  { selector: "NewExpression[callee.name='Date']", message: constructDate },
   {
-    selector: "NewExpression[callee.name='Date']",
-    message:
-      "Do not construct Date outside src/lib/date. Use the date module, or Date.now() for a timestamp.",
+    selector: "NewExpression[callee.property.name='Date']",
+    message: constructDate,
+  },
+  { selector: "CallExpression[callee.name='Date']", message: constructDate },
+  {
+    selector:
+      "CallExpression[callee.object.name='Date'][callee.property.name='parse']",
+    message: constructDate,
   },
   {
-    selector: "CallExpression[callee.property.name='toISOString']",
-    message:
-      "Do not call toISOString() outside src/lib/date: it converts to UTC and shifts calendar days.",
+    selector: "MemberExpression[property.name='toISOString']",
+    message: toIsoString,
+  },
+  {
+    selector: "MemberExpression[property.value='toISOString']",
+    message: toIsoString,
   },
 ];
 

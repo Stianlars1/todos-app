@@ -33,21 +33,35 @@ jobs:
       - run: npm run build
 
   secrets:
-    name: Secret scan of the pull request's commits
-    if: github.event_name == 'pull_request'
+    name: Secret scan of the new commits
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+      # A pull request: everything it adds to its base. A push: everything the push added.
+      RANGE_FROM: ${{ github.event.pull_request.base.sha || github.event.before }}
+      RANGE_TO: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The scan reads the pull request's commit range, so it needs history.
+          # The scan walks a commit range, so it needs history.
           fetch-depth: 0
           persist-credentials: false
-      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLEAKS_ENABLE_COMMENTS: "false"
-          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
+      - name: Install gitleaks
+        run: |
+          curl -sSfL -o gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          tar -xzf gitleaks.tar.gz -C "$RUNNER_TEMP/gitleaks" gitleaks
+          rm gitleaks.tar.gz
+      - name: Scan
+        run: |
+          # The history below the first commit of v2 holds an old, known key (to be
+          # rotated), so only the new commits are scanned. Commits that arrive
+          # through a merge are part of the range.
+          if ! git cat-file -e "${RANGE_FROM}^{commit}" 2>/dev/null; then
+            echo "Cannot scan: the start of the range (${RANGE_FROM}) is not a commit in this clone."
+            exit 1
+          fi
+          "$RUNNER_TEMP/gitleaks/gitleaks" git --no-banner --redact --log-opts="${RANGE_FROM}..${RANGE_TO}"

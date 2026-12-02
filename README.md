@@ -5,7 +5,7 @@ React 19, TypeScript, Tailwind CSS 4 and shadcn/ui. The API is a separate servic
 
 ## Requirements
 
-Node.js 22 or newer, npm.
+Node.js 22.22.2 or newer, npm.
 
 ## Commands
 
@@ -20,7 +20,7 @@ Node.js 22 or newer, npm.
 | `npm run test:e2e`     | Playwright, against a production build on port 3210 (`E2E_PORT`) |
 
 CI (`.github/workflows/ci.yml`) runs the first six on every pull request and on every push to `v2`,
-and scans the pull request's commits for secrets.
+and scans the new commits for secrets (gitleaks).
 
 ## Rules the linter enforces
 
