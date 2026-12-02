@@ -57,10 +57,22 @@ export async function registerUser(
     return { ok: false, message: REGISTRATION_NETWORK_MESSAGE };
   }
 
-  // The API answers an empty 403 for every failure, a taken email included,
-  // so the reason cannot be told apart here.
   if (!response.ok) {
-    return { ok: false, message: REGISTRATION_FAILED_MESSAGE };
+    // Only the status is logged: the body is empty and the request holds a password.
+    console.error(
+      "sign-up was refused by the API with status",
+      response.status,
+    );
+    // A 5xx is the API or the proxy in front of it being down. Everything
+    // else arrives as an empty 403, a taken email included, so the reason
+    // cannot be told apart here.
+    return {
+      ok: false,
+      message:
+        response.status >= 500
+          ? REGISTRATION_NETWORK_MESSAGE
+          : REGISTRATION_FAILED_MESSAGE,
+    };
   }
 
   try {
