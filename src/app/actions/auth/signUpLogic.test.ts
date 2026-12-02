@@ -79,6 +79,22 @@ test("the request carries the two fields the API insists on", () => {
   });
 });
 
+test("the password reaches the API exactly as typed", async () => {
+  let sentBody = "";
+  const capture: typeof fetch = async (_url, init) => {
+    sentBody = String(init?.body);
+    return new Response(null, { status: 403 });
+  };
+
+  await registerUser(
+    "http://api.invalid",
+    { ...validUser, password: " analytical1engine " },
+    capture,
+  );
+
+  assert.equal(JSON.parse(sentBody).password, " analytical1engine ");
+});
+
 test("an empty 403 from the API becomes a message, not a success", async () => {
   const emptyForbidden: typeof fetch = async () =>
     new Response(null, { status: 403 });
@@ -133,7 +149,9 @@ test("a 200 without tokens is not treated as a session", async () => {
 // machine. Any other address is skipped, whatever the variable says.
 const apiUrl = process.env.TASKBUDDY_TEST_API_URL;
 const isLocalApi =
-  !!apiUrl && ["localhost", "127.0.0.1"].includes(new URL(apiUrl).hostname);
+  !!apiUrl &&
+  URL.canParse(apiUrl) &&
+  ["localhost", "127.0.0.1"].includes(new URL(apiUrl).hostname);
 
 test(
   "the real API accepts the request and returns a session",
