@@ -395,28 +395,6 @@ test.describe("the shell at 375 px", () => {
     await expect(page).toHaveURL("/en/sign-in?next=%2Fen");
   });
 
-  // The one test of the shell's own place for a sign-out that failed
-  // (components/shell/sign-out-failure.tsx). It goes when that file does.
-  test("a sign-out that failed is said in the page, with the sheet out of the way", async ({
-    page,
-    request,
-  }) => {
-    await signIn(page, await existingAccount(request));
-    await expect(signedIn(page)).toBeVisible();
-    await page.route("**", (route) =>
-      route.request().method() === "POST" ? route.abort() : route.fallback(),
-    );
-    await openSheet(page);
-    await (await signOutItem(page)).click();
-    const alert = main(page).getByRole("alert");
-    await expect(alert).toHaveText(
-      "We couldn't sign you out. Reload the page and try again.",
-    );
-    await expect(sheet(page)).toBeHidden();
-    await expect(alert).toBeInViewport();
-    await expect(page).toHaveURL("/en");
-  });
-
   test("nothing scrolls sideways, however long the name and the address are", async ({
     page,
     request,

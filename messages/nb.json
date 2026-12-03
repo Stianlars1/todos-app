@@ -228,8 +228,7 @@
   "Buttons": {
     "logout": {
       "title": "Logg ut",
-      "loadingTitle": "Logger ut...",
-      "failed": "Vi fikk ikke logget deg ut. Last inn siden på nytt og prøv igjen."
+      "loadingTitle": "Logger ut..."
     },
 
     "login": {

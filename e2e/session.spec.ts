@@ -9,7 +9,8 @@ import {
 } from "@playwright/test";
 
 import { existingAccount, inStub, newAccount, signIn } from "./support/account";
-import { openUserMenu, signOutItem } from "./support/shell";
+import { port } from "./support/addresses";
+import { signOutItem } from "./support/shell";
 
 const accessCookie = "__Host-tb_access";
 const refreshCookie = "__Host-tb_refresh";
@@ -98,6 +99,9 @@ test.describe("without a session", () => {
     "/en/a.b",
     "/nb/x.txt",
     "/%65n/a.b",
+    // Beside and under the address that signs out.
+    "/en/sign-out/x",
+    "/nb/sign-out.txt",
   ]) {
     test(`${path} is not let past the gate`, async ({ request }) => {
       for (const asData of [false, true]) {
@@ -107,6 +111,22 @@ test.describe("without a session", () => {
           /^\/(en|nb)\/sign-in\?next=/,
         );
       }
+    });
+  }
+
+  // The address that signs out is no page, and Next shows it to the proxy also
+  // for /en/sign-out.rsc, which it then takes for the data of a page.
+  for (const path of ["/en/sign-out", "/en/sign-out.rsc", "/nb/sign-out.rsc"]) {
+    test(`${path} is no way past the gate either`, async ({ request }) => {
+      const signIn = `${path.slice(0, 3)}/sign-in`;
+      for (const asData of [false, true]) {
+        const response = await get(request, path, asData ? { rsc: "1" } : {});
+        expect(response.status()).toBe(307);
+        expect(response.headers().location).toBe(signIn);
+      }
+      const posted = await request.post(path, { maxRedirects: 0 });
+      expect(posted.status()).toBe(303);
+      expect(posted.headers().location).toBe(signIn);
     });
   }
 
@@ -267,24 +287,28 @@ test.describe("signing out", () => {
   /**
    * Looks for the name in every frame of every document from now on, also in what
    * is there and not shown: Next keeps a page it navigates away from, hidden.
+   * With `at`, only while the address of the document ends with it.
    */
-  async function watchForName(page: Page) {
+  async function watchForName(page: Page, at = "") {
     let seen = false;
     await page.exposeFunction("sawName", () => {
       seen = true;
     });
-    const watch = () => {
+    const watch = (where: string) => {
       const { sawName } = window as unknown as { sawName: () => void };
       const look = () => {
-        if (document.documentElement?.textContent.includes("Kari Nordmann")) {
+        if (
+          location.pathname.endsWith(where) &&
+          document.documentElement?.textContent.includes("Kari Nordmann")
+        ) {
           sawName();
         }
         requestAnimationFrame(look);
       };
       look();
     };
-    await page.addInitScript(watch);
-    await page.evaluate(watch);
+    await page.addInitScript(watch, at);
+    await page.evaluate(watch, at);
     return { seen: () => seen, forget: () => (seen = false) };
   }
 
@@ -333,7 +357,41 @@ test.describe("signing out", () => {
     await expect(signInHeading(page)).toBeVisible();
   });
 
-  test("leaves no session when the same request renews it", async ({
+  // Only the new document ends the old one. Until it is there, the old one must
+  // not stand at the address of sign-in with the user's data in it, hidden.
+  for (const late of [25, 300]) {
+    test(`shows nothing of the user at sign-in when the new document is ${late} ms late`, async ({
+      page,
+      context,
+      request,
+    }) => {
+      await signIn(page, await existingAccount(request));
+      await expect(signedInAs(page)).toBeVisible();
+      const name = await watchForName(page, "/sign-in");
+      await page.evaluate(() => Object.assign(window, { oldDocument: true }));
+      // Whatever it is that asks for the new document.
+      await page.route(/\/en\/sign-(in|out)$/, async (route) => {
+        if (route.request().isNavigationRequest()) {
+          await new Promise((resolve) => setTimeout(resolve, late));
+        }
+        await route.fallback();
+      });
+      await (await signOutItem(page)).click();
+      await expect(page).toHaveURL("/en/sign-in");
+      await page.waitForFunction(() => !("oldDocument" in window));
+      await expect(signInHeading(page)).toBeVisible();
+      expect(await sessionCookies(context)).toEqual({});
+      expect(await textOf(page)).not.toContain("Nordmann");
+      expect(name.seen()).toBe(false);
+
+      await page.goBack();
+      await expect(page).toHaveURL("/en/sign-in?next=%2Fen");
+      await expect(signInHeading(page)).toBeVisible();
+      expect(name.seen()).toBe(false);
+    });
+  }
+
+  test("leaves no session when the access cookie has expired, and renews none on the way", async ({
     page,
     context,
     request,
@@ -345,11 +403,102 @@ test.describe("signing out", () => {
     await (await signOutItem(page)).click();
     await expect(page).toHaveURL("/en/sign-in");
     await expect(signInHeading(page)).toBeVisible();
-    // The proxy did renew it, and the new pair is gone too.
-    expect(await inStub(request, account)).toEqual({ refreshes: 1 });
+    // The proxy renews nothing on the way out, so no new pair can come back
+    // with the answer that deletes the old one.
+    expect(await inStub(request, account)).toEqual({ refreshes: 0 });
     expect(await sessionCookies(context)).toEqual({});
     await page.goto("/en");
     await expect(page).toHaveURL("/en/sign-in?next=%2Fen");
+  });
+
+  // Whoever has no session any more must get out all the same: to sign-in, not
+  // to an error, and not back to this address after signing in.
+  for (const [state, endSession] of [
+    ["no session", (context: BrowserContext) => context.clearCookies()],
+    [
+      "a refresh token that is rejected",
+      async (context: BrowserContext) => {
+        await expireAccess(context);
+        await spoil(context, refreshCookie);
+      },
+    ],
+    [
+      "two tokens that are rejected",
+      async (context: BrowserContext) => {
+        await spoil(context, accessCookie);
+        await spoil(context, refreshCookie);
+      },
+    ],
+  ] as const) {
+    test(`ends on sign-in with ${state}`, async ({
+      page,
+      context,
+      request,
+    }) => {
+      await signIn(page, await existingAccount(request));
+      await expect(signedInAs(page)).toBeVisible();
+      await endSession(context);
+      const [answer] = await Promise.all([
+        page.waitForResponse((one) => isSignOut(one.request())),
+        signOutItem(page).then((item) => item.click()),
+      ]);
+      expect(answer.status()).toBe(303);
+      await expect(page).toHaveURL("/en/sign-in");
+      await expect(signInHeading(page)).toBeVisible();
+      expect(await sessionCookies(context)).toEqual({});
+    });
+  }
+
+  // A form on another site is sent without the cookies (`SameSite=Lax`), and so
+  // gets no further than the gate. From another origin of this site, like
+  // another port or another name under the domain, the cookies come along: there
+  // the handler refuses.
+  for (const [where, elsewhere, status] of [
+    ["another site", "http://elsewhere.example", 303],
+    ["another port of this host", `http://localhost:${port + 2}`, 403],
+  ] as const) {
+    test(`is not done for a form on ${where}`, async ({
+      page,
+      context,
+      request,
+      baseURL,
+    }) => {
+      await signIn(page, await existingAccount(request));
+      await expect(signedInAs(page)).toBeVisible();
+      const before = await sessionCookies(context);
+
+      await page.route(`${elsewhere}/`, (route) =>
+        route.fulfill({
+          contentType: "text/html",
+          body: `<form method="post" action="${baseURL}/en/sign-out"><button>Win</button></form>`,
+        }),
+      );
+      await page.goto(elsewhere);
+      const [answer] = await Promise.all([
+        page.waitForResponse((one) => isSignOut(one.request())),
+        page.getByRole("button", { name: "Win" }).click(),
+      ]);
+      expect(await answer.request().headerValue("origin")).toBe(elsewhere);
+      expect(answer.status()).toBe(status);
+      expect(await answer.headerValues("set-cookie")).toEqual([]);
+      expect(await sessionCookies(context)).toEqual(before);
+      await page.goto("/en");
+      await expect(signedInAs(page)).toBeVisible();
+    });
+  }
+
+  test("is not done for a GET", async ({ page, context, request }) => {
+    await signIn(page, await existingAccount(request));
+    await expect(signedInAs(page)).toBeVisible();
+    const before = await sessionCookies(context);
+    for (const path of ["/en/sign-out", "/nb/sign-out"]) {
+      const answer = await get(context.request, path);
+      expect(answer.status()).toBe(405);
+      expect(answer.headers().location).toBeUndefined();
+    }
+    expect(await sessionCookies(context)).toEqual(before);
+    await page.reload();
+    await expect(signedInAs(page)).toBeVisible();
   });
 
   test("works when the API is away", async ({ page, context, request }) => {
@@ -396,11 +545,55 @@ test.describe("signing out", () => {
     await signIn(page, await existingAccount(request));
     await expect(signedInAs(page)).toBeVisible();
     const letGo = await holdSignOut(page);
-    await (await signOutItem(page)).click();
-    await openUserMenu(page);
-    await page.getByRole("menuitemradio", { name: "Norsk" }).click();
-    await expect(page.getByText("Logget inn som Kari Nordmann")).toBeVisible();
-    await expect(page).toHaveURL("/nb");
+    // While the browser waits for a document, Playwright neither clicks in the
+    // page nor looks at it: it waits too. So the page does it all itself: signs
+    // out from the user menu, picks Norsk there, and tells where it shows the name.
+    let tell: (path: string) => void = () => {};
+    const shown = new Promise<string>((resolve) => (tell = resolve));
+    await page.exposeFunction("showsNameInNorwegian", tell);
+    await page.evaluate(() => {
+      const { showsNameInNorwegian } = window as unknown as {
+        showsNameInNorwegian: (path: string) => void;
+      };
+      const userMenu = () =>
+        [...document.querySelectorAll("button")].find((one) =>
+          one.ariaLabel?.startsWith("Account"),
+        );
+      const line = (role: string, name: string) =>
+        [
+          ...document.querySelectorAll(
+            `[role=menu][data-state=open] [role=${role}]`,
+          ),
+        ]
+          .filter((item) => item instanceof HTMLElement)
+          .find((item) => item.textContent === name);
+      // One after the other: the menu closes when a line in it is chosen.
+      const lines: [role: string, name: string][] = [
+        ["menuitem", "Logout"],
+        ["menuitemradio", "Norsk"],
+      ];
+      const look = () => {
+        // `innerText` has what is shown, and nothing that is hidden.
+        if (document.body.innerText.includes("Logget inn som Kari Nordmann")) {
+          return showsNameInNorwegian(location.pathname);
+        }
+        const [next] = lines;
+        if (next && !document.querySelector("[role=menu]")) {
+          // The menu opens when the pointer goes down, not on a click.
+          userMenu()!.dispatchEvent(
+            new PointerEvent("pointerdown", { bubbles: true }),
+          );
+        }
+        const found = next && line(...next);
+        if (found) {
+          found.click();
+          lines.shift();
+        }
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    expect(await shown).toBe("/nb");
 
     letGo();
     await expect(page).toHaveURL("/en/sign-in");
@@ -409,11 +602,21 @@ test.describe("signing out", () => {
     expect(await textOf(page)).not.toContain("Nordmann");
   });
 
-  for (const [fault, answer] of [
-    ["is lost on its way", (route: Route) => route.abort()],
-    ["fails on the server", (route: Route) => route.fulfill({ status: 500 })],
+  // The browser shows a post that failed, as it does for any page. The session
+  // is as it was, and back on the page the user can try again.
+  for (const [fault, answer, shown] of [
+    [
+      "is lost on its way",
+      (route: Route) => route.abort(),
+      (page: Page) => page.waitForEvent("requestfailed", isSignOut),
+    ],
+    [
+      "fails on the server",
+      (route: Route) => route.fulfill({ status: 500, body: "Out of order" }),
+      (page: Page) => page.waitForEvent("requestfinished", isSignOut),
+    ],
   ] as const) {
-    test(`says so when it ${fault}, and can be tried again`, async ({
+    test(`keeps the session when the post ${fault}, and can be tried again`, async ({
       page,
       context,
       request,
@@ -424,15 +627,15 @@ test.describe("signing out", () => {
       await page.route("**", (route) =>
         isSignOut(route.request()) ? answer(route) : route.fallback(),
       );
-      await (await signOutItem(page)).click();
-      await expect(page.getByRole("main").getByRole("alert")).toHaveText(
-        "We couldn't sign you out. Reload the page and try again.",
-      );
-      await expect(page).toHaveURL("/en");
-      await expect(signedInAs(page)).toBeVisible();
+      await Promise.all([
+        shown(page),
+        signOutItem(page).then((item) => item.click()),
+      ]);
       expect(await sessionCookies(context)).toEqual(before);
 
       await page.unrouteAll();
+      await page.goto("/en");
+      await expect(signedInAs(page)).toBeVisible();
       await (await signOutItem(page)).click();
       await expect(page).toHaveURL("/en/sign-in");
       expect(await sessionCookies(context)).toEqual({});
@@ -450,7 +653,7 @@ test.describe("signing out", () => {
     test.use({ javaScriptEnabled: false });
 
     for (const expired of [false, true]) {
-      test(`works${expired ? ", also when the same request renews the session" : ""}`, async ({
+      test(`works${expired ? ", also when the access cookie has expired" : ""}`, async ({
         page,
         context,
         request,
@@ -460,9 +663,8 @@ test.describe("signing out", () => {
         if (expired) await expireAccess(context);
         await signOutButton(page).click();
         await expect(page).toHaveURL("/en/sign-in");
-        expect(await inStub(request, account)).toEqual({
-          refreshes: expired ? 1 : 0,
-        });
+        // Nothing is renewed on the way out.
+        expect(await inStub(request, account)).toEqual({ refreshes: 0 });
         expect(await sessionCookies(context)).toEqual({});
       });
     }
@@ -518,7 +720,7 @@ test.describe("when the API is away", () => {
 
   // On a shared computer, the session would be there for the next one.
   for (const expired of [false, true]) {
-    test(`the user can still sign out${expired ? ", also when the session had to be renewed" : ""}`, async ({
+    test(`the user can still sign out${expired ? ", also when the access cookie has expired" : ""}`, async ({
       page,
       context,
       request,

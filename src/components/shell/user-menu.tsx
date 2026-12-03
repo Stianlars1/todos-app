@@ -48,8 +48,6 @@ export function UserMenu({
   user: Identity | null;
   texts: UserMenuTexts;
 }) {
-  // Not `useSignOut` here, as long as it has a failure to tell of: on a phone
-  // this component is gone when the sheet closes (sign-out-failure.tsx).
   const { signOut, pending } = useSharedSignOut();
   const { isMobile, setOpenMobile } = useSidebar();
 
@@ -107,9 +105,8 @@ export function UserMenu({
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onSelect={() => {
-                // The sheet would cover the page, which says when it failed.
                 setOpenMobile(false);
-                void signOut();
+                signOut();
               }}
             >
               <LogOut aria-hidden="true" />

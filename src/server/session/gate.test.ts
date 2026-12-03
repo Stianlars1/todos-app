@@ -433,6 +433,102 @@ describe("methods", () => {
   });
 });
 
+// The handler there deletes the cookies. A session the gate renewed on the way
+// would come back with its answer.
+describe("the address that signs out", () => {
+  it.each<[string, Cookies]>([
+    ["a session", { access: "good-access", refresh: "any" }],
+    ["an expired access cookie", { refresh: "any" }],
+    ["a rejected access cookie", { access: "bad-access", refresh: "any" }],
+    ["a rejected refresh cookie", { refresh: "spent" }],
+    ["a rejected access cookie alone", { access: "bad-access" }],
+  ])(
+    "is left to its handler with %s: nothing asked, nothing changed",
+    async (_, cookies) => {
+      // A refresh cookie that would work, were it tried.
+      const sent = {
+        ...cookies,
+        ...(cookies.refresh === "any" && { refresh: oldRefresh }),
+      };
+      const asSent = [
+        "theme=dark",
+        sent.access && `tb_access=${sent.access}`,
+        sent.refresh && `tb_refresh=${sent.refresh}`,
+      ];
+      for (const path of ["/en/sign-out", "/nb/sign-out"]) {
+        for (const method of ["POST", "GET"]) {
+          const result = await visit(path, sent, method);
+          expect(result).toMatchObject({
+            continues: true,
+            redirectedTo: null,
+            rewrittenTo: null,
+            forwardedCookie: asSent.filter(Boolean).join("; "),
+            cacheControl: null,
+          });
+          expect(result.session).toEqual({});
+        }
+      }
+      expect(api.calls).toEqual([]);
+    },
+  );
+
+  // Nothing to delete. And Next shows the proxy /en/sign-out.rsc as this
+  // address, and then renders a page for it: nobody gets there without a cookie.
+  it.each<[string, Cookies]>([
+    ["no cookie", {}],
+    ["empty cookies", { access: "", refresh: "" }],
+  ])(
+    "goes to sign-in with %s, and not back here afterwards",
+    async (_, cookies) => {
+      for (const [method, status] of [
+        ["POST", 303],
+        ["GET", 307],
+        ["HEAD", 307],
+        ["PUT", 303],
+      ] as const) {
+        const result = await visit("/nb/sign-out", cookies, method);
+        expect(result).toMatchObject({
+          status,
+          redirectedTo: "/nb/sign-in",
+          continues: false,
+          cacheControl: null,
+        });
+        expect(result.session).toEqual({});
+      }
+      expect(api.calls).toEqual([]);
+    },
+  );
+
+  // Each of these is a page, or the data of one.
+  it.each([
+    "/en/sign-out.txt",
+    "/en/sign-out/x",
+    "/en/sign-out.segments/_tree.segment.rsc",
+    "/en/sign-outs",
+    "/en/x/sign-out",
+    "/en/sign-out;x",
+    "/en/sign-out%20",
+    "/en/Sign-Out",
+  ])("is that address alone, and %s is gated like a page", async (path) => {
+    for (const method of ["GET", "POST"]) {
+      const result = await visit(path, {}, method);
+      expect(result).toMatchObject({ continues: false, rewrittenTo: null });
+      expect(result.redirectedTo).toMatch(/^\/en\/sign-in(\?next=|$)/);
+    }
+    const expired = await visit(path, { refresh: oldRefresh }, "POST");
+    expect(expired.session).toEqual(freshCookies());
+    const spent = await visit(path, { refresh: "spent" }, "POST");
+    expect(spent.redirectedTo).toMatch(/^\/en\/sign-in(\?next=|$)/);
+  });
+
+  it("is not where anyone is sent after signing in", async () => {
+    const result = await visit("/en/sign-in?next=/en/sign-out", {
+      access: "good-access",
+    });
+    expect(result.redirectedTo).toBe("/en");
+  });
+});
+
 // A static page comes with `s-maxage`, and a shared cache that believes it
 // would hand one user's tokens to the next.
 describe("a response with session cookies is kept by no cache", () => {

@@ -37,6 +37,9 @@ describe("the proxy runs on", () => {
     "/EN/boards.rsc",
     "/%65n/a.b",
     "/index.rsc",
+    // The address that signs out, and what only looks like it.
+    "/en/sign-out",
+    "/nb/sign-out.rsc",
     // No page and no file: the proxy says so.
     "/api",
     "/api/x",

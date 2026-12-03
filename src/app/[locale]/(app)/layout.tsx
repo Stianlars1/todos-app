@@ -6,10 +6,7 @@ import {
   ShellSidebarProvider,
   SidebarToggle,
 } from "@/components/shell/sidebar-state";
-import {
-  SignOutFailed,
-  SignOutProvider,
-} from "@/components/shell/sign-out-failure";
+import { SignOutProvider } from "@/components/shell/sign-out-failure";
 
 /**
  * What the signed-in pages share: the sidebar (a sheet on a phone), a bar with
@@ -46,7 +43,6 @@ export default async function AppLayout({
                 texts={{
                   signOut: logout("title"),
                   signingOut: logout("loadingTitle"),
-                  failed: logout("failed"),
                 }}
               />
             </noscript>
@@ -57,7 +53,6 @@ export default async function AppLayout({
             tabIndex={-1}
             className="flex flex-1 flex-col outline-none"
           >
-            <SignOutFailed text={logout("failed")} />
             {children}
           </main>
         </div>
