@@ -5,8 +5,9 @@ import nb from "../../messages/nb.json";
 
 function keys(value: unknown, prefix = ""): string[] {
   if (typeof value !== "object" || value === null) return [prefix];
-  // An empty group counts as a key, so `"X": {}` in one catalog is seen.
-  if (Object.keys(value).length === 0) return [prefix];
+  // An empty group counts as a key of its own kind, so `"X": {}` in one
+  // catalog is seen, also against `"X": "text"` in the other.
+  if (Object.keys(value).length === 0) return [`${prefix} (empty group)`];
   return Object.entries(value).flatMap(([key, child]) =>
     keys(child, prefix ? `${prefix}.${key}` : key),
   );

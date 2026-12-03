@@ -8,7 +8,9 @@ export const routing = defineRouting({
   // of the URL and never a request-time read in the layout.
   localePrefix: "always",
   // The locale last chosen or visited is kept in a cookie (NEXT_LOCALE) for a
-  // year; without `maxAge` it would end with the browser session.
+  // year; without `maxAge` it would end with the browser session. A change in
+  // the language menu is written by next-intl in the browser, and Safari keeps
+  // cookies written by scripts for seven days at most.
   localeCookie: { maxAge: 60 * 60 * 24 * 365 },
 });
 
