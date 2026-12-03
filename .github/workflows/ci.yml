@@ -32,6 +32,23 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  e2e:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Builds the app and starts it (playwright.config.ts).
+      - run: npm run test:e2e
+
   secrets:
     name: Secret scan of the new commits
     runs-on: ubuntu-latest
@@ -61,9 +78,11 @@ jobs:
         run: |
           # The history below the first commit of v2 holds an old, known key (to be
           # rotated), so only the new commits are scanned. Commits that arrive
-          # through a merge are part of the range.
+          # through a merge are part of the range, and a merge commit is compared
+          # with its first parent, so a line added in the merge itself is scanned
+          # too (a plain `git log -p` prints no diff for a merge).
           if ! git cat-file -e "${RANGE_FROM}^{commit}" 2>/dev/null; then
             echo "Cannot scan: the start of the range (${RANGE_FROM}) is not a commit in this clone."
             exit 1
           fi
-          "$RUNNER_TEMP/gitleaks/gitleaks" git --no-banner --redact --log-opts="${RANGE_FROM}..${RANGE_TO}"
+          "$RUNNER_TEMP/gitleaks/gitleaks" git --no-banner --redact --log-opts="--diff-merges=first-parent ${RANGE_FROM}..${RANGE_TO}"

@@ -8,7 +8,8 @@ const constructDate =
   "Do not construct Date outside src/lib/date. Use the date module, or Date.now() for a timestamp.";
 const toIsoString =
   "Do not use toISOString outside src/lib/date: it converts to UTC and shifts calendar days.";
-// Syntactic checks: an alias (`const D = Date`) or Reflect.construct gets past them.
+// Syntactic checks: an alias (`const D = Date`), a computed name (`Date["parse"]`)
+// or Reflect.construct gets past them.
 const dateRules = [
   { selector: "NewExpression[callee.name='Date']", message: constructDate },
   {
@@ -17,8 +18,17 @@ const dateRules = [
   },
   { selector: "CallExpression[callee.name='Date']", message: constructDate },
   {
+    selector: "CallExpression[callee.property.name='Date']",
+    message: constructDate,
+  },
+  {
     selector:
       "CallExpression[callee.object.name='Date'][callee.property.name='parse']",
+    message: constructDate,
+  },
+  {
+    selector:
+      "CallExpression[callee.object.property.name='Date'][callee.property.name='parse']",
     message: constructDate,
   },
   {

@@ -13,5 +13,7 @@ next-env.d.ts
 # The message catalogs are carried over from the old app as they are.
 messages
 
-# Written by the shadcn CLI; kept as generated so `shadcn diff` stays readable.
-src/components/ui
+# Written by the shadcn CLI; kept in its formatting so `shadcn diff` shows only
+# the changes made by hand. The tests beside them are ours.
+src/components/ui/**
+!src/components/ui/**/*.test.tsx
