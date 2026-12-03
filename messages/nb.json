@@ -17,7 +17,14 @@
     "home": "Gå til startsiden"
   },
   "Placeholder": {
-    "building": "Den nye appen bygges på denne grenen."
+    "building": "Den nye appen bygges på denne grenen.",
+    "signedInAs": "Logget inn som {name}"
+  },
+  "PageError": {
+    "title": "Noe er galt hos oss.",
+    "description": "Vent litt og prøv igjen.",
+    "retry": "Prøv igjen",
+    "retrying": "Prøver igjen …"
   },
   "Auth": {
     "signIn": {

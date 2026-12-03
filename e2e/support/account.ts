@@ -41,6 +41,22 @@ export async function existingAccount(
   return account;
 }
 
+/**
+ * Asks the stub API how many times the account's session was refreshed. With
+ * `away` it stops, or starts again, to answer whoever has the account's tokens.
+ */
+export async function inStub(
+  request: APIRequestContext,
+  { email }: Pick<TestAccount, "email">,
+  change: { away?: boolean } = {},
+): Promise<{ refreshes: number }> {
+  const response = await request.post(`${stubURL}/stub/account`, {
+    data: { email, ...change },
+  });
+  expect(response.status()).toBe(200);
+  return (await response.json()) as { refreshes: number };
+}
+
 /** Signs in through the form, and leaves the browser on the app's first page. */
 export async function signIn(
   page: Page,

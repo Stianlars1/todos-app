@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { existingAccount, signIn } from "./support/account";
+
 const light = { background: "rgb(243, 244, 246)", text: "rgb(26, 32, 41)" };
 const dark = { background: "rgb(2, 8, 23)", text: "rgb(233, 239, 247)" };
 
@@ -22,6 +24,10 @@ async function choose(page: Page, name: string) {
 }
 
 test.describe("theme", () => {
+  test.beforeEach(async ({ page, request }) => {
+    await signIn(page, await existingAccount(request));
+  });
+
   test("follows the system until a theme is chosen", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
     await page.goto("/");

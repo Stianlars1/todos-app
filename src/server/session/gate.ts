@@ -13,7 +13,7 @@ import {
   type SessionCookies,
   writeSessionCookies,
 } from "./cookies";
-import { placeOf, signInPath } from "./paths";
+import { type Place, placeOf, signInPath } from "./paths";
 import { refreshOnce } from "./refresh";
 import { safeNext } from "./safe-next";
 
@@ -101,9 +101,11 @@ async function checkSession({
     : { signedIn: check === "valid", cookies };
 }
 
-async function decide(request: NextRequest): Promise<Decision> {
+async function decide(
+  request: NextRequest,
+  place: Exclude<Place, { kind: "nowhere" }>,
+): Promise<Decision> {
   const { pathname, search, searchParams } = request.nextUrl;
-  const place = placeOf(pathname);
   // next-intl adds the locale with a redirect; the next request is gated.
   if (place.kind === "unlocalized") return { cookies: keep };
 
@@ -155,7 +157,12 @@ export function withSession(
   handleI18n: (request: NextRequest) => NextResponse,
 ): (request: NextRequest) => Promise<NextResponse> {
   return async (request) => {
-    const { redirectTo, cookies } = await decide(request);
+    const place = placeOf(request.nextUrl.pathname);
+    // Let through, it would be a page under /[locale] with "api" for a locale.
+    if (place.kind === "nowhere") {
+      return new NextResponse("Not found", { status: 404 });
+    }
+    const { redirectTo, cookies } = await decide(request, place);
 
     // Before next-intl, which copies the request's headers for the render.
     if (cookies.kind === "write") {

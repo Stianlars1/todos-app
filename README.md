@@ -19,9 +19,10 @@ npm 10 (Node 22) refuses it on Linux (`npm ci` reports it out of sync).
 | `npm test`                 | Unit tests (Vitest)                                              |
 | `npm run build`            | Production build                                                 |
 | `npm run test:e2e`         | Playwright, against a production build on port 3210 (`E2E_PORT`) |
+| `npm run test:e2e:api`     | One browser flow against a running local API (see below)         |
 | `npm run test:integration` | The API calls against a running local API (see below)            |
 
-CI (`.github/workflows/ci.yml`) runs all of them except `dev` and `test:integration` on every pull request
+CI (`.github/workflows/ci.yml`) runs all of them except `dev`, `test:e2e:api` and `test:integration` on every pull request
 and on every push to `v2`, and scans the new commits for secrets (gitleaks). A push to `v2` is scanned from the branch's first
 commit, so a finding on `v2` keeps failing until it is dealt with: rotate the secret, and if the
 finding is a false positive, add its fingerprint to a `.gitleaksignore` in a pull request of its own.
@@ -78,7 +79,22 @@ http-only cookies for this host only: `tb_access` (an hour) and `tb_refresh` (30
   token that was copied works until it expires (an hour), and a copied refresh token can be renewed again and again
   until the user signs in the next time, which revokes it. Closing this needs a change in the API.
 
-The gate is not connected yet: `src/proxy.ts` gets it in a change of its own.
+`src/proxy.ts` runs the gate before next-intl, on every path but Next's own and the files that exist. **A new file in
+`public/` must be added to its matcher**: otherwise the proxy answers 404 for it, and `src/proxy.test.ts` fails. There is
+no rule for "paths with a dot", since `/en/boards.rsc` is the data of a page. `/api/…`, `/trpc/…` and unknown files are a
+plain 404; a route handler under `/api` needs a change in `src/server/session/paths.ts`.
+
+The gate is not the only lock: it takes an access cookie at its word.
+
+- Whatever shows or changes a user's data calls `getCurrentUser()` (`src/server/session/current-user.ts`), which asks
+  the API. It reads cookies, so the component that calls it sits inside a `<Suspense>` boundary. What is outside is made
+  when the app is built, and is sent to everyone: no user's data belongs there.
+- When the API rejects the token, it goes to sign-in. There the gate asks the API again, renews the session or deletes
+  the cookies, and so does not send the user back to the same page in a loop.
+- When the API is away, it throws, and `src/app/[locale]/error.tsx` shows an error with a button to try again. The
+  session is kept.
+- `signOutAction` (`src/server/session/actions.ts`) deletes both cookies and goes to sign-in, also when the proxy renewed
+  the session in the same request. `SignOutForm` in `src/components/session` is the button.
 
 ## Browser tests
 
@@ -88,8 +104,15 @@ after it (`e2e/support/stub-api.mts`). It keeps its accounts in memory and has t
 - `existingAccount(request)` in `e2e/support/account.ts` makes an account and `signIn(page, account)` signs in with it.
 - The first word of an e-mail address can make the stand-in fail: `newAccount("unreachable")`, `"broken"`,
   `"explained"` or `"slow"`.
+- `inStub(request, account, { away: true })` makes it stop answering for one account that is signed in, and tells how
+  many times the session was refreshed.
 - To check the stand-in against what the app expects of the real API, start it and run the integration test on it:
   `node e2e/support/stub-api.mts 3211`, then `API_BASE_URL=http://127.0.0.1:3211 npm run test:integration`.
+
+`npm run test:e2e:api` (`e2e-api/`) signs up, out and in again against a running `taskbuddy-api`, at
+`http://localhost:8080` or the local address in `API_BASE_URL`, with the app on port 3212 (`E2E_API_PORT`). It makes a
+throwaway account and fails when the API is not running. It builds into the same `.next` as `test:e2e`, so run one at a
+time.
 
 ## Integration test
 

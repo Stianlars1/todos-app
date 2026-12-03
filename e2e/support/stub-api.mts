@@ -12,7 +12,8 @@ import {
 // checks the likeness.
 //
 // What a test cannot make the real API do, it does for these e-mail addresses,
-// by their first word: see `misbehave`.
+// by their first word: see `misbehave`. And for one account at a time, while it
+// is signed in: see `POST /stub/account`.
 
 type Account = {
   id: number;
@@ -22,6 +23,10 @@ type Account = {
   lastName: string;
   /** The API keeps one: signing in or refreshing ends the one before. */
   refreshToken?: string;
+  /** How many times the session was refreshed. */
+  refreshes: number;
+  /** While true, the API does not answer whoever comes with its tokens. */
+  away: boolean;
 };
 
 const hour = 60 * 60;
@@ -121,6 +126,7 @@ async function answer(
     const token = request.headers.authorization?.replace(/^Bearer /, "");
     const account = accessTokens.get(token ?? "");
     if (!account) return refuse(response);
+    if (account.away) return void response.destroy();
     return json(response, 200, {
       ...userOf(account),
       locale: "en",
@@ -135,7 +141,18 @@ async function answer(
     const account = [...accounts.values()].find(
       ({ refreshToken }) => refreshToken && refreshToken === body.refreshToken,
     );
-    return account ? openSession(response, account) : refuse(response);
+    if (!account) return refuse(response);
+    if (account.away) return void response.destroy();
+    account.refreshes += 1;
+    return openSession(response, account);
+  }
+
+  // Not in the API. For the tests alone, which ask about one account each.
+  if (route === "POST /stub/account") {
+    const account = accounts.get(String(body.email));
+    if (!account) return refuse(response);
+    if (typeof body.away === "boolean") account.away = body.away;
+    return json(response, 200, { refreshes: account.refreshes });
   }
 
   const { email, password } = body;
@@ -162,6 +179,8 @@ async function answer(
       password,
       firstName: String(body.firstName),
       lastName: String(body.lastName),
+      refreshes: 0,
+      away: false,
     };
     accounts.set(email, account);
     return openSession(response, account);

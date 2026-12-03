@@ -8,7 +8,10 @@ const authPaths = [signInPath, "/sign-up"];
 
 export type Place =
   /** No locale in the path (or not a valid path): next-intl deals with it. */
-  { kind: "unlocalized" } | { kind: "auth" | "protected"; locale: Locale };
+  | { kind: "unlocalized" }
+  /** Not an address in this app, and none after next-intl adds a locale. */
+  | { kind: "nowhere" }
+  | { kind: "auth" | "protected"; locale: Locale };
 
 /**
  * The path as next-intl reads it before it looks for a locale (`decodePathname`
@@ -44,14 +47,23 @@ function splitLocale(path: string): { locale?: Locale; rest: string } {
 const isAuthPath = (rest: string) =>
   authPaths.includes(rest.replace(/\/$/, ""));
 
+/**
+ * A path without a locale that asks for a file, or for something other than a
+ * page. The files that exist never get here: the matcher in src/proxy.ts leaves
+ * them out.
+ */
+const isNoPage = (path: string) =>
+  path.includes(".") || /^\/(api|trpc|_next|_vercel)(\/|$)/.test(path);
+
 /** False for a path with a broken `%` sequence, which Next answers with 500. */
 export function isWellFormed(pathname: string): boolean {
   return canonicalPath(pathname) !== undefined;
 }
 
 export function placeOf(pathname: string): Place {
-  const { locale, rest } = splitLocale(canonicalPath(pathname) ?? "/");
-  if (!locale) return { kind: "unlocalized" };
+  const path = canonicalPath(pathname) ?? "/";
+  const { locale, rest } = splitLocale(path);
+  if (!locale) return { kind: isNoPage(path) ? "nowhere" : "unlocalized" };
   return { kind: isAuthPath(rest) ? "auth" : "protected", locale };
 }
 

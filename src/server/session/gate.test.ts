@@ -538,6 +538,39 @@ describe("together with next-intl", () => {
     expect(api.calls).toEqual(["/api/user/basic"]);
   });
 
+  // Next would take the first part for a language and render a page for it.
+  it.each([
+    "/api",
+    "/api/x",
+    "/trpc/x",
+    "/_next/x",
+    "/_vercel",
+    "/x.y",
+    "/foo.bar/x",
+    "/%61pi/x",
+    "//api/x",
+  ])("answers %s itself: there is no such page", async (path) => {
+    for (const method of ["GET", "POST"]) {
+      const result = await visit(path, { refresh: oldRefresh }, method);
+      expect(result).toMatchObject({
+        status: 404,
+        continues: false,
+        redirectedTo: null,
+        rewrittenTo: null,
+      });
+      expect(result.session).toEqual({});
+    }
+    expect(api.calls).toEqual([]);
+  });
+
+  it.each(["/en/a.b", "/nb/x.txt", "/en/api/x", "/EN/a.b", "/%65n/a.b"])(
+    "a dot is no way past the gate: %s",
+    async (path) => {
+      const result = await visit(path);
+      expect(result.redirectedTo).toMatch(/^\/(en|nb)\/sign-in\?next=/);
+    },
+  );
+
   it("leaves a malformed path to Next, which answers with an error", async () => {
     const result = await visit("/en/%", { refresh: oldRefresh });
     expect(result).toMatchObject({ continues: true, redirectedTo: null });
