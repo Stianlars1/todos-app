@@ -41,6 +41,11 @@ const dateRules = [
   },
 ];
 
+// The API is called from one place, on the server, so that tokens, time limits
+// and errors are handled once. An alias of the global object gets past this.
+const fetchMessage =
+  "Do not call fetch outside src/server/api. Add a function there that uses apiRequest.";
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -49,6 +54,25 @@ const eslintConfig = defineConfig([
       // A <button> without a type inside a form submits the form.
       "react/button-has-type": "error",
       "no-restricted-syntax": ["error", ...dateRules],
+      "no-restricted-globals": [
+        "error",
+        { name: "fetch", message: fetchMessage },
+      ],
+      "no-restricted-properties": [
+        "error",
+        ...["globalThis", "window", "self", "global"].map((object) => ({
+          object,
+          property: "fetch",
+          message: fetchMessage,
+        })),
+      ],
+    },
+  },
+  {
+    files: ["src/server/api/**"],
+    rules: {
+      "no-restricted-globals": "off",
+      "no-restricted-properties": "off",
     },
   },
   {
