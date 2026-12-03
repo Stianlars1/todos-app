@@ -104,8 +104,8 @@ The gate is not the only lock: it takes an access cookie at its word.
   then: Next gets the sign-in page for the action's answer by itself, and nothing the gate decides there reaches the
   browser. They are deleted when the browser itself next asks for an auth page. On sign-in the link to sign-up does
   that at once, since Next fetches it ahead. Until then every action costs one refused call to the API.
-- When the API is away, it throws, and `src/app/[locale]/error.tsx` shows an error with a button to try again and
-  one to sign out. The session is kept until the user does.
+- When the API is away, it throws, and `src/app/[locale]/(app)/error.tsx` shows an error inside the shell, with a
+  button to try again and one to sign out. The session is kept until the user does.
 
 ### Signing out
 
@@ -188,6 +188,8 @@ content, not a `<main>` of its own. The 404 and `(app)/error.tsx` show inside th
   focus goes back to what opened the sheet. Carry these over when the file is added again.
 - The user at the foot of the sidebar is read behind a `<Suspense>`. The address of a picture that the API gives is
   not used: initials stand in for it.
+- Signing out is a line in the user menu, which calls `useSignOut()`. Without scripts the menu does not open, so the
+  bar has a `SignOutForm` in a `<noscript>`.
 
 ## Before changing framework code
 
