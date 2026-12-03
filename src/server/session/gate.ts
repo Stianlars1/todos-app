@@ -114,6 +114,20 @@ async function decide(
 
   const session = readSession(request.cookies);
 
+  // Signing out must not get a new session on the way: a refresh here would
+  // send a new pair along with the answer that deletes the old one. So the API
+  // is not asked, and whoever has a session cookie, good or not, is let through
+  // to the handler, which deletes it. Without any there is nothing to delete.
+  // Sent to sign-in here, and not let through: Next shows the proxy
+  // /en/sign-out.rsc as /en/sign-out (`normalizeRscURL` in web/adapter.js) and
+  // then renders a page for it, so letting everyone through would open a way
+  // past the gate. With a cookie that way is no wider than on any other page.
+  if (place.kind === "sign-out") {
+    return session.accessToken || session.refreshToken
+      ? { cookies: keep }
+      : { redirectTo: `/${place.locale}${signInPath}`, cookies: keep };
+  }
+
   if (place.kind === "auth" && isRead(request)) {
     const { signedIn, cookies } = await checkSession(session);
     if (!signedIn) return { cookies };

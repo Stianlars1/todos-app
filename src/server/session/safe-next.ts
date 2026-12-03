@@ -1,6 +1,6 @@
 import "server-only";
 
-import { isWellFormed, leadsToAuthPage } from "./paths";
+import { isWellFormed, leadsNowhereSignedIn } from "./paths";
 
 // `next` says where to go after signing in. It is part of the address, so
 // anyone can make a link with it: it must never lead out of the app.
@@ -25,7 +25,7 @@ function parseInside(value: string): URL | null {
   // "/.//evil.example" is a path here, but comes out as "//evil.example",
   // which is another host for whoever reads it next.
   if (url.pathname.startsWith("//")) return null;
-  if (leadsToAuthPage(url.pathname)) return null;
+  if (leadsNowhereSignedIn(url.pathname)) return null;
   return url;
 }
 
