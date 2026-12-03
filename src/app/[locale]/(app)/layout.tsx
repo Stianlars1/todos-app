@@ -6,7 +6,6 @@ import {
   ShellSidebarProvider,
   SidebarToggle,
 } from "@/components/shell/sidebar-state";
-import { SignOutProvider } from "@/components/shell/sign-out-failure";
 
 /**
  * What the signed-in pages share: the sidebar (a sheet on a phone), a bar with
@@ -23,7 +22,7 @@ export default async function AppLayout({
   ]);
 
   return (
-    <SignOutProvider>
+    <>
       <a
         href="#content"
         className="sr-only rounded-md bg-background px-3 py-2 text-sm font-medium ring-2 ring-ring focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50"
@@ -57,6 +56,6 @@ export default async function AppLayout({
           </main>
         </div>
       </ShellSidebarProvider>
-    </SignOutProvider>
+    </>
   );
 }

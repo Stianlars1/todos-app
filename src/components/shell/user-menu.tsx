@@ -3,6 +3,7 @@
 import { ChevronsUpDown, CircleUser, LogOut } from "lucide-react";
 
 import { LanguageOptions } from "@/components/i18n/language-switcher";
+import { useSignOut } from "@/components/session/use-sign-out";
 import {
   ThemeOptions,
   type ThemeToggleLabels,
@@ -22,8 +23,6 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-
-import { useSharedSignOut } from "./sign-out-failure";
 
 export type UserMenuTexts = {
   /** Names the button, with the user's name after it. */
@@ -48,8 +47,9 @@ export function UserMenu({
   user: Identity | null;
   texts: UserMenuTexts;
 }) {
-  const { signOut, pending } = useSharedSignOut();
-  const { isMobile, setOpenMobile } = useSidebar();
+  // Posts a form of its own, so it does not matter that this menu closes.
+  const { signOut, pending } = useSignOut();
+  const { isMobile } = useSidebar();
 
   return (
     <SidebarMenu>
@@ -103,12 +103,7 @@ export function UserMenu({
             <DropdownMenuSeparator />
             <ThemeOptions labels={texts.theme} titled />
             <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onSelect={() => {
-                setOpenMobile(false);
-                signOut();
-              }}
-            >
+            <DropdownMenuItem onSelect={() => signOut()}>
               <LogOut aria-hidden="true" />
               {texts.signOut}
             </DropdownMenuItem>
