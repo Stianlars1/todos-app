@@ -28,9 +28,11 @@ const loopbackHosts = ["localhost", "127.0.0.1", "[::1]"];
 
 /** The API's address for this deployment, or a typed error when it has none. */
 export function apiBaseUrl(): URL {
-  const value = process.env.API_BASE_URL;
-  if (!value || !URL.canParse(value)) throw new ApiError("not_configured");
-  const url = new URL(value.endsWith("/") ? value : `${value}/`);
+  const value = (process.env.API_BASE_URL ?? "").trim();
+  // The URL parser drops a newline and encodes a space, so it would make an
+  // address out of a slip. A query or a fragment has no place in a base.
+  const url = /[\s?#]/.test(value) ? null : URL.parse(value);
+  if (!url) throw new ApiError("not_configured");
 
   // Passwords and tokens go to this address: never in plain text over a network.
   const safe =
@@ -40,6 +42,7 @@ export function apiBaseUrl(): URL {
   if (!safe || url.username || url.password) {
     throw new ApiError("not_configured");
   }
+  if (!url.pathname.endsWith("/")) url.pathname += "/";
   return url;
 }
 
@@ -66,12 +69,28 @@ function messageIn(body: unknown): unknown {
   return typeof status === "number" ? undefined : error;
 }
 
+/** The texts in a request that an error must not repeat: all but the shortest. */
+function sentTexts(token: string | undefined, body: unknown): string[] {
+  const texts: string[] = [];
+  // Visits every value that is sent, however deep.
+  JSON.stringify(body, (_, value: unknown) => {
+    if (typeof value === "string" && value.length > 3) texts.push(value);
+    return value;
+  });
+  // A text answer can quote the request's JSON, where a quote is escaped.
+  const escaped = texts.map((text) => JSON.stringify(text).slice(1, -1));
+  return [...(token ? [token] : []), ...texts, ...escaped];
+}
+
 /**
  * The API's own words for an error, when it sent any. The format is being
  * changed on the API side, so several shapes are accepted and none is required.
+ * Words that repeat something from the request are dropped: that can be the
+ * password or a token.
  */
 async function serverMessageOf(
   response: Response,
+  sent: string[],
 ): Promise<string | undefined> {
   // What a failing server or gateway says is about its insides.
   if (response.status >= 500) return undefined;
@@ -89,6 +108,9 @@ async function serverMessageOf(
     return undefined;
   }
   if (typeof message !== "string") return undefined;
+  // Before it is cut, which could leave half a password at the end.
+  const whole = message;
+  if (sent.some((text) => whole.includes(text))) return undefined;
   const trimmed = message.trim();
   if (!trimmed || httpPhrases.has(trimmed.toLowerCase())) return undefined;
   return trimmed.slice(0, maxServerMessageLength);
@@ -131,7 +153,7 @@ export async function apiRequest<Schema extends z.ZodType>({
   if (!response.ok) {
     throw new ApiError(kindOf(response.status), {
       status: response.status,
-      serverMessage: await serverMessageOf(response),
+      serverMessage: await serverMessageOf(response, sentTexts(token, body)),
     });
   }
 

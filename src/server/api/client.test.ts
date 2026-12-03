@@ -49,7 +49,12 @@ describe("the address", () => {
     ["http://localhost:8080", "http://localhost:8080/"],
     ["http://127.0.0.1:8080/", "http://127.0.0.1:8080/"],
     ["http://[::1]:8080", "http://[::1]:8080/"],
-  ])("accepts %s", (value, href) => {
+    ["https://example.test/base/", "https://example.test/base/"],
+    // Pasted into a settings page with a space or a newline around it.
+    ["https://api.example.test ", "https://api.example.test/"],
+    [" https://api.example.test", "https://api.example.test/"],
+    ["\thttps://example.test/base\n", "https://example.test/base/"],
+  ])("accepts %j", (value, href) => {
     vi.stubEnv("API_BASE_URL", value);
     expect(apiBaseUrl().href).toBe(href);
   });
@@ -63,6 +68,19 @@ describe("the address", () => {
     "http://192.168.0.2:8080",
     "ftp://localhost",
     "https://name:word@api.example.test",
+    "https://name@api.example.test",
+    "https://:word@api.example.test",
+    " ",
+    "https://",
+    "https://api.exa mple.test",
+    "https://api.example.test/a b",
+    // The URL parser drops a newline, which leaves another host.
+    "https://api.example.test\n.evil.example",
+    "https://api.example.test?x=1",
+    "https://api.example.test/base?x=1",
+    "https://api.example.test/?",
+    "https://api.example.test#top",
+    "https://api.example.test/base#top",
   ])("is not configured with %j", (value) => {
     vi.stubEnv("API_BASE_URL", value);
     expect(() => apiBaseUrl()).toThrow(
@@ -277,6 +295,58 @@ describe("no secret in an error", () => {
       expect(text).not.toContain("pass-in-request");
       expect(text).not.toContain("token-in");
     }
+  });
+
+  const json = "application/json";
+
+  it.each<[string, number, (secret: string) => string, string]>([
+    ["a JSON message", 400, (s) => JSON.stringify({ message: s }), json],
+    ["a JSON error", 409, (s) => JSON.stringify({ error: `Bad: ${s}` }), json],
+    ["a text", 400, (s) => `Rejected value '${s}'`, "text/plain"],
+    ["a text of JSON", 422, (s) => JSON.stringify({ got: s }), "text/plain"],
+    ["only the secret", 401, (s) => s, "text/plain"],
+    // Cut at 300 characters, the text would end in the middle of the secret.
+    ["a long text", 400, (s) => `${"x".repeat(292)}${s}`, "text/plain"],
+  ])("when a 4xx repeats it in %s", async (_, status, bodyWith, type) => {
+    for (const [secret, call] of [
+      [account.password, () => signIn(account)],
+      [account.password, () => signUp(account)],
+      [
+        ' in "quotes" \\ ',
+        () => signIn({ ...account, password: ' in "quotes" \\ ' }),
+      ],
+      ["refresh-in-request", () => refreshTokens("refresh-in-request")],
+      ["bearer-in-request", () => getBasicUser("bearer-in-request")],
+    ] as const) {
+      answer(status, bodyWith(secret), type);
+      const error = await failure(call());
+      expect(error.status).toBe(status);
+      expect(error.serverMessage).toBeUndefined();
+      expect(printed(error)).not.toMatch(/-in-req|quotes/);
+    }
+  });
+
+  it("when a 4xx repeats a nested value of the body", async () => {
+    const body = { a: [{ b: "deep-in-request" }], c: "", d: "abc", e: 12345 };
+    const call = () =>
+      apiRequest({ path: "/api/x", method: "POST", body, schema: z.unknown() });
+
+    answer(400, "No: deep-in-request", "text/plain");
+    expect((await failure(call())).serverMessage).toBeUndefined();
+
+    // Values of at most three characters are in many ordinary words.
+    answer(400, "The abc is wrong", "text/plain");
+    expect((await failure(call())).serverMessage).toBe("The abc is wrong");
+  });
+
+  it("nor any of the API's words, which are still there to be read", async () => {
+    answer(409, '{"message":"That one is taken"}', json);
+    const error = await failure(signUp(account));
+    expect(error.serverMessage).toBe("That one is taken");
+    expect(printed(error)).not.toContain("taken");
+    expect(inspect(error)).not.toContain("taken");
+    expect(JSON.stringify(error)).not.toContain("taken");
+    expect(JSON.stringify({ ...error })).not.toContain("taken");
   });
 
   it("when the token cannot be sent in a header", async () => {

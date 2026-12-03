@@ -21,8 +21,9 @@ export type ApiErrorKind =
 export class ApiError extends Error {
   readonly kind: ApiErrorKind;
   readonly status: number | undefined;
-  /** A message the API wrote for people, when it sent one. */
-  readonly serverMessage: string | undefined;
+  // Private, so that a log or `JSON.stringify` of the error leaves it out: what
+  // the API writes is for the page that asked, and is not known beforehand.
+  readonly #serverMessage: string | undefined;
 
   constructor(
     kind: ApiErrorKind,
@@ -39,7 +40,12 @@ export class ApiError extends Error {
     this.name = "ApiError";
     this.kind = kind;
     this.status = options.status;
-    this.serverMessage = options.serverMessage;
+    this.#serverMessage = options.serverMessage;
+  }
+
+  /** A message the API wrote for people, when it sent one. */
+  get serverMessage(): string | undefined {
+    return this.#serverMessage;
   }
 }
 
