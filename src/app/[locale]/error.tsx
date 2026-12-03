@@ -39,7 +39,6 @@ export default function PageError({ retry }: { retry: () => void }) {
         texts={{
           signOut: logout("title"),
           signingOut: logout("loadingTitle"),
-          failed: logout("failed"),
         }}
       />
     </main>

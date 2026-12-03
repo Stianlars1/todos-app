@@ -43,7 +43,6 @@ export default async function Home() {
         texts={{
           signOut: logout("title"),
           signingOut: logout("loadingTitle"),
-          failed: logout("failed"),
         }}
       />
     </main>

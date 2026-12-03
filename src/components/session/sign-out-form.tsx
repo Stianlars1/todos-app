@@ -1,39 +1,31 @@
 "use client";
 
-import { useLocale } from "next-intl";
-
 import { Button } from "@/components/ui/button";
-import { signOutAction } from "@/server/session/actions";
 
-import { useSignOut } from "./use-sign-out";
+import { useSignOutPost } from "./use-sign-out";
 
-type Texts = { signOut: string; signingOut: string; failed: string };
+type Texts = { signOut: string; signingOut: string };
 
 /**
- * A form, so that signing out is a POST and works without JavaScript. The browser
- * posts to `action` by itself then; with JavaScript the submit handler takes over.
+ * A plain form that the browser posts by itself, so signing out works before
+ * the page has its scripts, and without them. With them, a second click sends
+ * nothing more, and the button says that it is on its way.
  */
 export function SignOutForm({ texts }: { texts: Texts }) {
-  const { signOut, pending, failed } = useSignOut();
+  const { action, pending, start } = useSignOutPost();
   return (
     <form
-      action={signOutAction}
+      method="post"
+      action={action}
       onSubmit={(event) => {
-        event.preventDefault();
-        void signOut();
+        if (!start()) event.preventDefault();
       }}
-      className="flex flex-col items-center gap-2"
+      className="flex flex-col items-center"
     >
-      <input type="hidden" name="locale" value={useLocale()} />
       {/* Not `disabled`, which would take the focus away from it. */}
       <Button type="submit" variant="outline" aria-disabled={pending}>
         {pending ? texts.signingOut : texts.signOut}
       </Button>
-      {failed && (
-        <p role="alert" className="text-sm text-destructive">
-          {texts.failed}
-        </p>
-      )}
     </form>
   );
 }

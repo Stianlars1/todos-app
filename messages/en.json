@@ -181,8 +181,7 @@
   "Buttons": {
     "logout": {
       "title": "Logout",
-      "loadingTitle": "Logging out...",
-      "failed": "We couldn't sign you out. Reload the page and try again."
+      "loadingTitle": "Logging out..."
     },
 
     "login": {
