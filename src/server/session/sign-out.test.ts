@@ -64,8 +64,8 @@ describe("a post from a page of the app", () => {
     [
       "a proxy that names the host it was asked for",
       {
-        host: "10.0.0.7:3000",
-        "x-forwarded-host": "app.taskbuddy.dev, 10.0.0.7:3000",
+        host: "behind.example:3000",
+        "x-forwarded-host": "app.taskbuddy.dev, behind.example:3000",
         origin: "https://app.taskbuddy.dev",
         "sec-fetch-site": "same-origin",
       },
