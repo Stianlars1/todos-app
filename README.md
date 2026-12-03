@@ -53,6 +53,10 @@ The forms are in `src/components/auth`, their rules in `src/lib/auth-forms.ts` a
 
 - Without JavaScript, or before the page has its scripts, the browser posts the form itself. Signing in works that
   way, though `next` is lost. Signing up needs JavaScript, for reCAPTCHA.
+- With JavaScript the action answers a success with the page to go to, which it has checked, and the form loads it as a
+  new document, also when the visitor has gone to another page in the app meanwhile. Without, it is a redirect.
+- Google's script lives as long as the document it is in. So every way out of sign-up loads a new document: the link to
+  sign-in is a plain `<a>`, and Back reloads. Do not link out of sign-up with `next/link`.
 - A new password has at most 72 bytes: the API hashes it with bcrypt, which ignores the rest.
 - Sign-up asks Google (reCAPTCHA v3) for a token on every submit. The action lets the visitor through when Google
   says `success`, a `score` of at least 0.5, the action `signup` and a `hostname` that is ours. When the check cannot

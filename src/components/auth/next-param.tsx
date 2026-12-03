@@ -1,9 +1,10 @@
 "use client";
 
+import { useLocale } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { type ComponentProps, Suspense } from "react";
 
-import { Link } from "@/i18n/navigation";
+import { getPathname, Link } from "@/i18n/navigation";
 
 // `next` in the address says where to go after signing in. It is only carried
 // along here: the server action decides whether it is a place to go.
@@ -30,21 +31,32 @@ export function NextField() {
   );
 }
 
-type AuthLinkProps = Omit<ComponentProps<typeof Link>, "href"> & {
+type AuthLinkProps = Pick<ComponentProps<"a">, "className" | "children"> & {
   href: "/sign-in" | "/sign-up";
 };
 
-function LinkWithNext({ href, ...props }: AuthLinkProps) {
-  const next = useNextParam();
-  return (
-    <Link href={next ? { pathname: href, query: { next } } : href} {...props} />
-  );
+function LinkTo({
+  href: pathname,
+  next,
+  ...props
+}: AuthLinkProps & { next?: string }) {
+  const locale = useLocale();
+  const href = next ? { pathname, query: { next } } : pathname;
+  if (pathname === "/sign-up") return <Link href={href} {...props} />;
+  // This one is on sign-up, where Google's script is. It lives as long as the
+  // document and could read a password typed later, so the way to sign-in is a
+  // new document, and not next/link.
+  return <a href={getPathname({ href, locale })} {...props} />;
+}
+
+function LinkWithNext(props: AuthLinkProps) {
+  return <LinkTo next={useNextParam()} {...props} />;
 }
 
 /** A link between the two pages that keeps `next`. */
 export function AuthLink(props: AuthLinkProps) {
   return (
-    <Suspense fallback={<Link {...props} />}>
+    <Suspense fallback={<LinkTo {...props} />}>
       <LinkWithNext {...props} />
     </Suspense>
   );

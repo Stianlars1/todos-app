@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { useForm } from "react-hook-form";
 
 import {
@@ -44,6 +44,7 @@ type SignUpFormProps = {
 };
 
 export function SignUpForm(props: SignUpFormProps) {
+  useNewDocumentAfter();
   return (
     <ForgetWhenHidden>
       <Form {...props} />
@@ -64,6 +65,23 @@ function useRecaptcha(siteKey: string | undefined) {
       delete dataset.recaptcha;
     };
   }, [siteKey]);
+}
+
+/**
+ * Back out of this page is a navigation inside the document, which would go on
+ * with Google's script in it: see `AuthLink`. So the other page is loaded anew,
+ * and until then nobody can type in it. Another language is still this page.
+ */
+function useNewDocumentAfter() {
+  // Runs when the page is hidden, before the other one is painted.
+  useLayoutEffect(
+    () => () => {
+      if (window.location.pathname.endsWith("/sign-up")) return;
+      document.body.inert = true;
+      window.location.reload();
+    },
+    [],
+  );
 }
 
 function Form({ siteKey, texts }: SignUpFormProps) {
