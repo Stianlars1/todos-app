@@ -250,6 +250,21 @@ test.describe("leaving sign-in while it waits for the answer", () => {
   });
 });
 
+test("Back after signing in does not lead to the form again", async ({
+  page,
+  request,
+}) => {
+  const account = await existingAccount(request);
+  // A page that is the same with and without a session.
+  await page.goto("/robots.txt");
+  await page.goto("/en/sign-in");
+  await fillSignIn(page, account);
+  await submit(page, "Sign in").click();
+  await expect(page).toHaveURL("/en");
+  await page.goBack();
+  await expect(page).toHaveURL("/robots.txt");
+});
+
 // Google's script is on this page, and lives as long as the document.
 test.describe("leaving sign-up loads a new document", () => {
   const query = `?next=${encodeURIComponent("/nb?from=mail")}`;
@@ -285,6 +300,49 @@ test.describe("leaving sign-up loads a new document", () => {
       "true",
     );
   });
+
+  // The other document is asked for and then dropped. Nobody may be left with a
+  // page that takes no input.
+  for (const how of ["Forward", "the stop button"]) {
+    test(`by Back, which ${how} stops halfway`, async ({ page }) => {
+      await page.goto("/en/sign-in");
+      await linkTo(page, "Create an account").click();
+      await expect(submit(page, "Create account")).toBeVisible();
+      await markDocument(page);
+
+      const asked = page.waitForRequest((request) =>
+        request.isNavigationRequest(),
+      );
+      // Never answered, so the old document is all there is.
+      await page.route("**/en/sign-in", (route) =>
+        route.request().isNavigationRequest() ? undefined : route.continue(),
+      );
+      // Planned in the page: from here it cannot be reached while it is waiting.
+      await page.evaluate((forward) => {
+        window.addEventListener("beforeunload", () =>
+          setTimeout(() => {
+            sessionStorage.setItem("locked", String(document.body.inert));
+            if (forward) history.forward();
+            else window.stop();
+          }, 300),
+        );
+        setTimeout(() => history.back());
+      }, how === "Forward");
+      await asked;
+
+      await expect(page).toHaveURL(
+        how === "Forward" ? "/en/sign-up" : "/en/sign-in",
+      );
+      await expect
+        .poll(() => page.evaluate(() => document.body.inert))
+        .toBe(false);
+      await field(page, "E-mail").fill("kari@example.test");
+      expect(await isMarked(page)).toBe(true);
+      expect(await page.evaluate(() => sessionStorage.getItem("locked"))).toBe(
+        "true",
+      );
+    });
+  }
 
   test("after a success", async ({ page }) => {
     await page.goto(`/en/sign-up${query}`);
