@@ -86,9 +86,6 @@ http-only cookies for this host only: `tb_access` (an hour) and `tb_refresh` (30
 - Everything under a locale is protected except `/sign-in` and `/sign-up`. A signed-out visitor is sent to sign-in
   with the address in `next`, which can only be a path in this app (`src/server/session/safe-next.ts`).
 - A network error or a 5xx from the API never signs anyone out.
-- Known limit: signing out deletes the cookies in this browser, but the API has no sign-out endpoint yet. An access
-  token that was copied works until it expires (an hour), and a copied refresh token can be renewed again and again
-  until the user signs in the next time, which revokes it. Closing this needs a change in the API.
 
 `src/proxy.ts` runs the gate before next-intl, on every path but Next's own and the files that exist. **A new file in
 `public/` must be added to its matcher**: otherwise the proxy answers 404 for it, and `src/proxy.test.ts` fails. There is
@@ -103,14 +100,52 @@ The gate is not the only lock: it takes an access cookie at its word.
 - When the API rejects the token, it goes to sign-in. There the gate asks the API again, renews the session or deletes
   the cookies, and so does not send the user back to the same page in a loop.
 - A server action is let through whatever the gate finds. When the API rejected the refresh token, the gate hides the
-  session from that one request, so `getCurrentUser("en")` goes to sign-in there too. The browser keeps its cookies until
-  the sign-in page has looked at them.
+  session from that one request, so `getCurrentUser("en")` goes to sign-in there too. The browser still has its cookies
+  then: Next gets the sign-in page for the action's answer by itself, and nothing the gate decides there reaches the
+  browser. They are deleted when the browser itself next asks for an auth page. On sign-in the link to sign-up does
+  that at once, since Next fetches it ahead. Until then every action costs one refused call to the API.
 - When the API is away, it throws, and `src/app/[locale]/error.tsx` shows an error with a button to try again and
   one to sign out. The session is kept until the user does.
-- Signing out (`src/server/session/actions.ts`) deletes both cookies, also when the proxy renewed the session in the same
-  request. With JavaScript it must end in a new document: Next keeps the page it navigates away from in the old one,
-  hidden, with the user's data. So `endSessionAction` answers with the page to load, and `useSignOut` in
-  `src/components/session` loads it. Without JavaScript `signOutAction` redirects. `SignOutForm` is the button with both.
+
+### Signing out
+
+Signing out is a POST that the browser sends by itself, from a form, to `/en/sign-out` or `/nb/sign-out`. The route
+handler there (`src/app/[locale]/sign-out/route.ts`, with the work in `src/server/session/sign-out.ts`) deletes both
+cookies and answers 303 to sign-in in the same language. With and without JavaScript it is the same request.
+
+- **It is not a server action, and must not become one.** An action that changes cookies makes Next render the page
+  again in the action's answer. That render finds no session and goes to sign-in inside the old document, where the
+  user's data stays, hidden, until a new document arrives: a race, which a slow network loses. The answer to a form
+  the browser posted is a new document, always.
+- Only a POST signs out. With a session cookie every other method gets 405 from Next; without one the gate sends it
+  to sign-in.
+- A route handler gets none of the checks Next makes for a server action, so the handler makes its own: the request
+  must come from a page of this app (`Sec-Fetch-Site: same-origin`, and the host in `Origin` equal to
+  `X-Forwarded-Host` or `Host`). Anything else gets 403 and keeps its cookies. Otherwise a form on another site could
+  sign a visitor out.
+- The gate asks the API nothing on this address and renews nothing, so no new pair of cookies can come with the answer
+  that deletes the old one. Whoever has a session cookie, good or not, is let through to the handler. Whoever has none
+  is sent to sign-in by the gate: Next shows the proxy `/en/sign-out.rsc` as `/en/sign-out` and then renders a page
+  for it, so letting everyone through would be a way past the gate.
+- `SignOutForm` in `src/components/session` is the button: a plain form, which works before the page has its scripts.
+  `useSignOut()` is for what is not a form, like an item in a menu: `signOut()` posts a form of its own, so it does not
+  matter that the menu is gone a moment later. Both let one post through. When the post fails, the browser says so.
+- A browser that brings the old document back on Back, from its own memory, gets it hidden and loaded again.
+
+### Known limits
+
+- Signing out deletes the cookies in this browser, but the API has no sign-out endpoint yet. An access token that was
+  copied works until it expires (an hour), and a copied refresh token can be renewed again and again until the user
+  signs in the next time, which revokes it. Closing this needs a change in the API.
+- Only signing out loads a new document. Every other way to sign-in stays in the document: a session that ended in
+  another tab or ran out, followed by a move inside the app, or an action that found the session rejected. The page
+  the user was on is then still in that document, hidden, with its data, until something loads a new one, as signing in
+  does.
+- In a server action, an access token the API rejects together with a refresh token that is still good loses the
+  session. `getCurrentUser` goes to sign-in, Next gets that page by itself with the browser's cookies, the gate renews
+  the session there, and the new cookies never reach the browser. The old refresh token is spent. For 15 seconds the
+  same server instance still hands out the new pair; after that the user has to sign in again. No action calls
+  `getCurrentUser` yet.
 
 ## Browser tests
 
