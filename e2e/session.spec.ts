@@ -700,7 +700,7 @@ test.describe("when the API is away", () => {
 
   // On a shared computer, the session would be there for the next one.
   for (const expired of [false, true]) {
-    test(`the user can still sign out${expired ? ", also when the session had to be renewed" : ""}`, async ({
+    test(`the user can still sign out${expired ? ", also when the access cookie has expired" : ""}`, async ({
       page,
       context,
       request,
