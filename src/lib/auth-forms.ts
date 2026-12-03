@@ -71,7 +71,7 @@ export type SignUpField = keyof z.input<typeof signUpSchema>;
 export type AuthAlert =
   /** The API said no: a wrong password, or an e-mail that is taken. */
   | { kind: "refused" }
-  /** The API said no and why, in its own words. */
+  /** The API does not accept a field, and says why in its own words. */
   | { kind: "message"; text: string }
   /** The reCAPTCHA check did not pass, or never ran. */
   | { kind: "robot" }

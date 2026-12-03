@@ -35,15 +35,19 @@ function textIn(data: FormData, name: string): string {
 function alertFor(error: unknown): AuthAlert {
   if (!isApiError(error)) throw error;
   const { kind, status, serverMessage } = error;
-  const saidNo =
+  // The API writes in one language, so its words are shown only where we have
+  // none of our own: about a field that it does not accept.
+  if (kind === "validation" && serverMessage) {
+    return { kind: "message", text: serverMessage };
+  }
+  // A wrong password or a taken e-mail, however the API says so. "refused" is
+  // every other 4xx too: a 429 or a 405 says nothing about those.
+  if (
     kind === "unauthorized" ||
     kind === "validation" ||
     kind === "conflict" ||
-    kind === "refused";
-  if (saidNo && serverMessage) return { kind: "message", text: serverMessage };
-  // "refused" is every other 4xx too. A 403 is how the API answers a wrong
-  // password or a taken e-mail; a 429 or a 405 says nothing about those.
-  if (saidNo && (kind !== "refused" || status === 403)) {
+    (kind === "refused" && status === 403)
+  ) {
     return { kind: "refused" };
   }
   // The error names the kind, the status and the network fault, not the request.

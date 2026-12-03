@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { inspect } from "node:util";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeJwt } from "@/test/tokens";
@@ -162,16 +164,36 @@ describe.each(forms)("$name", ({ submit, beforeApi, values }) => {
     expect(error).not.toHaveBeenCalled();
   });
 
-  it.each([400, 403, 429])("shows the API's own words (%i)", async (status) => {
-    beforeApi();
-    fetchMock.mockResolvedValueOnce(
-      Response.json({ message: "Too many attempts." }, { status }),
-    );
-    expect(await submit()).toEqual({
-      alert: { kind: "message", text: "Too many attempts." },
-      values,
-    });
-  });
+  it.each([400, 422])(
+    "shows the API's own words about the fields (%i)",
+    async (status) => {
+      beforeApi();
+      fetchMock.mockResolvedValueOnce(
+        Response.json({ message: "This address is blocked." }, { status }),
+      );
+      expect(await submit()).toEqual({
+        alert: { kind: "message", text: "This address is blocked." },
+        values,
+      });
+    },
+  );
+
+  // The API writes English only, and we have a text in the visitor's language.
+  it.each([
+    [401, "refused"],
+    [403, "refused"],
+    [409, "refused"],
+    [429, "unavailable"],
+  ])(
+    "has its own text for a %i, whatever the API says",
+    async (status, kind) => {
+      beforeApi();
+      fetchMock.mockResolvedValueOnce(
+        Response.json({ message: "Some English sentence." }, { status }),
+      );
+      expect(await submit()).toEqual({ alert: { kind }, values });
+    },
+  );
 
   it.each([
     ["no network", () => fetchMock.mockRejectedValueOnce(new TypeError("x"))],
@@ -217,8 +239,9 @@ describe.each(forms)("$name", ({ submit, beforeApi, values }) => {
     fetchMock.mockRejectedValueOnce(new TypeError("failed"));
     answers.push(await submit());
     answers.push(await submit({ email: "" }));
-    expect(JSON.stringify(answers)).not.toContain(password);
-    expect(JSON.stringify(error.mock.calls)).not.toContain(password);
+    expect(inspect(answers, { depth: 10 })).not.toContain(password);
+    expect(error).toHaveBeenCalled();
+    expect(inspect(error.mock.calls, { depth: 10 })).not.toContain(password);
   });
 });
 
