@@ -155,10 +155,10 @@ async function decide(
   }
 
   // An auth page is for everyone. A server action must check the session itself:
-  // its caller expects an answer, not another page. What only looks like one can
-  // still get the static shell of the page, so a shell must hold no user's data.
-  // Everything else goes to sign-in, whatever its method: Next would answer a PUT
-  // with the page too.
+  // its caller expects an answer, not another page. What only looks like one is
+  // let through as well: Next answers that with an error (400), not with a page.
+  // Everything else goes to sign-in, whatever its method: Next would answer a
+  // PUT with the page too.
   if (place.kind === "auth" || canBeServerAction(request)) {
     return { cookies };
   }
