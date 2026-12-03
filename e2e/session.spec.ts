@@ -153,10 +153,15 @@ test.describe("with a session", () => {
     await expect(signedInAs(otherPage)).toHaveCount(0);
     await other.close();
 
-    // What looks like a server action is let through without a session, and
-    // gets the part of the page that is the same for everyone.
-    const shell = await request.post("/en", { multipart: { a: "b" } });
-    expect(await shell.text()).not.toContain("Nordmann");
+    // The gate takes an access cookie at its word, so a made-up one gets the part
+    // of the page that is the same for everyone.
+    const shell = await get(request, "/en", {
+      cookie: `${accessCookie}=made.up.token`,
+    });
+    expect(shell.status()).toBe(200);
+    const html = await shell.text();
+    expect(html).toContain("The new app is being built on this branch.");
+    expect(html).not.toContain("Nordmann");
   });
 
   test("an expired access token is renewed once, for all requests at a time", async ({
@@ -336,10 +341,14 @@ test.describe("signing out", () => {
         context,
         request,
       }) => {
-        await signIn(page, await existingAccount(request));
+        const account = await existingAccount(request);
+        await signIn(page, account);
         if (expired) await expireAccess(context);
         await signOutButton(page).click();
         await expect(page).toHaveURL("/en/sign-in");
+        expect(await inStub(request, account)).toEqual({
+          refreshes: expired ? 1 : 0,
+        });
         expect(await sessionCookies(context)).toEqual({});
       });
     }
