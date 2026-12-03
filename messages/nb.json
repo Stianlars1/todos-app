@@ -17,8 +17,17 @@
     "home": "Gå til startsiden"
   },
   "Placeholder": {
+    "boards": "Tavlene dine kommer her.",
     "building": "Den nye appen bygges på denne grenen.",
     "signedInAs": "Logget inn som {name}"
+  },
+  "Shell": {
+    "skipToContent": "Hopp til innholdet",
+    "navigation": "Sider",
+    "toggleSidebar": "Vis eller skjul sidemenyen",
+    "sidebarTitle": "Meny",
+    "sidebarDescription": "Sidene og kontoen din.",
+    "account": "Konto"
   },
   "PageError": {
     "title": "Noe er galt hos oss.",

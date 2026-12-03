@@ -9,6 +9,7 @@ import {
 } from "@playwright/test";
 
 import { existingAccount, inStub, newAccount, signIn } from "./support/account";
+import { openUserMenu, signOutItem } from "./support/shell";
 
 const accessCookie = "__Host-tb_access";
 const refreshCookie = "__Host-tb_refresh";
@@ -309,7 +310,7 @@ test.describe("signing out", () => {
     await expect(signedInAs(page)).toBeVisible();
     const name = await watchForName(page);
     await expect.poll(name.seen).toBe(true);
-    await signOutButton(page).click();
+    await (await signOutItem(page)).click();
     await expect(page).toHaveURL("/en/sign-in");
     await expect(signInHeading(page)).toBeVisible();
     expect(await sessionCookies(context)).toEqual({});
@@ -341,7 +342,7 @@ test.describe("signing out", () => {
     await signIn(page, account);
     await expect(signedInAs(page)).toBeVisible();
     await expireAccess(context);
-    await signOutButton(page).click();
+    await (await signOutItem(page)).click();
     await expect(page).toHaveURL("/en/sign-in");
     await expect(signInHeading(page)).toBeVisible();
     // The proxy did renew it, and the new pair is gone too.
@@ -356,7 +357,7 @@ test.describe("signing out", () => {
     await signIn(page, account);
     await expect(signedInAs(page)).toBeVisible();
     await inStub(request, account, { away: true });
-    await signOutButton(page).click();
+    await (await signOutItem(page)).click();
     await expect(page).toHaveURL("/en/sign-in");
     expect(await sessionCookies(context)).toEqual({});
   });
@@ -373,7 +374,7 @@ test.describe("signing out", () => {
     page.on("request", (one) => {
       if (isSignOut(one)) sent += 1;
     });
-    await signOutButton(page).dblclick();
+    await (await signOutItem(page)).dblclick();
     await expect(page).toHaveURL("/en/sign-in");
     await expect(signInHeading(page)).toBeVisible();
     // Also not in a page that is hidden.
@@ -395,8 +396,8 @@ test.describe("signing out", () => {
     await signIn(page, await existingAccount(request));
     await expect(signedInAs(page)).toBeVisible();
     const letGo = await holdSignOut(page);
-    await signOutButton(page).click();
-    await page.getByRole("button", { name: "Language" }).click();
+    await (await signOutItem(page)).click();
+    await openUserMenu(page);
     await page.getByRole("menuitemradio", { name: "Norsk" }).click();
     await expect(page.getByText("Logget inn som Kari Nordmann")).toBeVisible();
     await expect(page).toHaveURL("/nb");
@@ -423,7 +424,7 @@ test.describe("signing out", () => {
       await page.route("**", (route) =>
         isSignOut(route.request()) ? answer(route) : route.fallback(),
       );
-      await signOutButton(page).click();
+      await (await signOutItem(page)).click();
       await expect(page.getByRole("main").getByRole("alert")).toHaveText(
         "We couldn't sign you out. Reload the page and try again.",
       );
@@ -432,7 +433,7 @@ test.describe("signing out", () => {
       expect(await sessionCookies(context)).toEqual(before);
 
       await page.unrouteAll();
-      await signOutButton(page).click();
+      await (await signOutItem(page)).click();
       await expect(page).toHaveURL("/en/sign-in");
       expect(await sessionCookies(context)).toEqual({});
     });
@@ -441,7 +442,7 @@ test.describe("signing out", () => {
   test("keeps the language", async ({ page, request }) => {
     await signIn(page, await existingAccount(request));
     await page.goto("/nb");
-    await page.getByRole("button", { name: "Logg ut", exact: true }).click();
+    await (await signOutItem(page, "Logg ut")).click();
     await expect(page).toHaveURL("/nb/sign-in");
   });
 

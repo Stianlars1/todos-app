@@ -1,6 +1,7 @@
 import { expect, type Page, test as base } from "@playwright/test";
 
 import { newAccount } from "../e2e/support/account";
+import { signOutItem } from "../e2e/support/shell";
 
 const test = base.extend<{ apiURL: string }>({
   apiURL: ["", { option: true }],
@@ -49,7 +50,7 @@ test("a new user signs up, signs out and signs in again", async ({
   await expect(signedIn).toBeVisible();
   expect(await sessionCookies(page)).toEqual(bothCookies);
 
-  await button(page, "Logout").click();
+  await (await signOutItem(page)).click();
   await expect(page).toHaveURL("/en/sign-in");
   expect(await sessionCookies(page)).toEqual([]);
   // Nor is the name left in the document, hidden.

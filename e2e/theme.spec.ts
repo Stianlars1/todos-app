@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { existingAccount, signIn } from "./support/account";
+import { userMenuButton } from "./support/shell";
 
 const light = { background: "rgb(243, 244, 246)", text: "rgb(26, 32, 41)" };
 const dark = { background: "rgb(2, 8, 23)", text: "rgb(233, 239, 247)" };
@@ -16,7 +17,7 @@ async function choose(page: Page, name: string) {
   // A click that lands before the page has hydrated opens nothing: try again.
   await expect(async () => {
     if (!(await item.isVisible())) {
-      await page.getByRole("button", { name: "Theme" }).click();
+      await userMenuButton(page).click();
     }
     await expect(item).toBeVisible({ timeout: 1000 });
   }).toPass();

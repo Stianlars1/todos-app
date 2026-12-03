@@ -136,6 +136,24 @@ time.
 the local address in `API_BASE_URL`. It creates a throwaway account (`…@example.test`) and refuses any address
 that is not on this machine. It fails when the API is not running. It is not part of `npm test` or CI.
 
+## The shell of the signed-in pages
+
+`src/app/[locale]/(app)/layout.tsx` is the frame around every page behind sign-in: the sidebar (`src/components/shell`,
+a sheet below 768 px), a bar with the button that collapses it, and the page in `<main>`. A page in `(app)` renders its
+content, not a `<main>` of its own. The 404 and `(app)/error.tsx` show inside the frame.
+
+- Whether the sidebar is collapsed is kept in `localStorage` (`sidebar`), not in a cookie. The server always sends it
+  open; a script inside the sidebar sets the stored choice before anything is painted, and the browser's first render
+  starts from the same choice (`sidebar-state.tsx`).
+- Nothing in the frame changes state by itself right after hydration. Such a change reaches the parts of the page that
+  are still on their way from the server, and React then throws away their HTML and renders them again. Keep it so:
+  read what only the browser knows in the first render, or when the user does something.
+- `src/components/ui/sidebar.tsx` comes from the shadcn CLI and is changed by hand where a comment says `By hand`:
+  no cookie, the sheet and the desktop sidebar are both rendered and CSS picks one, the sheet's name is a prop, and the
+  focus goes back to what opened the sheet. Carry these over when the file is added again.
+- The user at the foot of the sidebar is read behind a `<Suspense>`. The address of a picture that the API gives is
+  not used: initials stand in for it.
+
 ## Before changing framework code
 
 `AGENTS.md` is written by `next dev`. Next.js 16 differs from earlier versions: the documentation for
