@@ -1,5 +1,7 @@
 import "server-only";
 
+import { headers } from "next/headers";
+
 import { recaptchaAction } from "@/lib/auth-forms";
 
 import { bypassesRecaptcha } from "./bypass";
@@ -22,6 +24,32 @@ function unavailable(reason: string): RecaptchaResult {
   return "unavailable";
 }
 
+/** The public key. The build puts it in here, as it does in the sign-up page. */
+export function recaptchaSiteKey(): string | undefined {
+  return process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY?.trim() || undefined;
+}
+
+let reportedSiteKey = false;
+
+/** A page without a key has no token to send, which is not the visitor's fault. */
+function withoutToken(): RecaptchaResult {
+  if (recaptchaSiteKey()) return "refused";
+  if (reportedSiteKey) return "unavailable";
+  reportedSiteKey = true;
+  return unavailable("the build had no NEXT_PUBLIC_RECAPTCHA_SITE_KEY");
+}
+
+/**
+ * The host name that the request came to, found the way Next does it when it
+ * compares hosts for a server action (parseHostHeader in its action handler).
+ */
+async function requestHostname(): Promise<string | undefined> {
+  const sent = await headers();
+  const forwarded = sent.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const host = forwarded || sent.get("host");
+  return host?.replace(/:\d+$/, "").toLowerCase() || undefined;
+}
+
 /** Checks the token that the sign-up form got from Google in the browser. */
 export async function verifyRecaptcha(
   token: FormDataEntryValue | null,
@@ -30,7 +58,7 @@ export async function verifyRecaptcha(
 
   const secret = process.env.RECAPTCHA_SECRET_KEY?.trim();
   if (!secret) return unavailable("RECAPTCHA_SECRET_KEY is not set");
-  if (typeof token !== "string" || !token) return "refused";
+  if (typeof token !== "string" || !token) return withoutToken();
 
   let answer: unknown;
   try {
@@ -55,6 +83,7 @@ export async function verifyRecaptcha(
     success,
     score,
     action,
+    hostname,
     "error-codes": errors,
   } = answer as Record<string, unknown>;
   if (success !== true) {
@@ -67,9 +96,16 @@ export async function verifyRecaptcha(
       : "refused";
   }
   // The score is missing when the key is of another kind than v3.
-  return typeof score === "number" &&
-    score >= minScore &&
-    action === recaptchaAction
+  if (
+    typeof score !== "number" ||
+    score < minScore ||
+    action !== recaptchaAction
+  ) {
+    return "refused";
+  }
+  // The site key is public: a token can be made on any site that uses it.
+  return typeof hostname === "string" &&
+    hostname.toLowerCase() === (await requestHostname())
     ? "passed"
     : "refused";
 }

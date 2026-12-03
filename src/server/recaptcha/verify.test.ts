@@ -1,20 +1,32 @@
 // @vitest-environment node
+import { inspect } from "node:util";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { verifyRecaptcha } from "./verify";
+
+const request = vi.hoisted(() => ({ headers: new Headers() }));
+vi.mock("next/headers", () => ({ headers: async () => request.headers }));
 
 const fetchMock =
   vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
 const error = vi.spyOn(console, "error");
 
 const secret = "made-up-secret";
-const good = { success: true, score: 0.9, action: "signup" };
+const good = {
+  success: true,
+  score: 0.9,
+  action: "signup",
+  hostname: "app.example.test",
+};
 
 beforeEach(() => {
   fetchMock.mockReset();
   error.mockReset();
   vi.stubGlobal("fetch", fetchMock);
+  request.headers = new Headers({ host: "app.example.test" });
   vi.stubEnv("RECAPTCHA_SECRET_KEY", secret);
+  vi.stubEnv("NEXT_PUBLIC_RECAPTCHA_SITE_KEY", "made-up-key");
   vi.stubEnv("E2E_RECAPTCHA_BYPASS", undefined);
   vi.stubEnv("VERCEL", undefined);
   vi.stubEnv("API_BASE_URL", "http://localhost:8080");
@@ -73,6 +85,54 @@ describe("the check", () => {
   );
 });
 
+// Like Next compares hosts for server actions: the first `x-forwarded-host`,
+// and `host` without one.
+describe("the host name the token was made on", () => {
+  it.each([
+    [{ host: "app.example.test:3000" }, "app.example.test"],
+    [{ host: "App.Example.test" }, "app.example.TEST"],
+    [{ host: "localhost:3000" }, "localhost"],
+    [
+      { host: "10.0.0.1:3000", "x-forwarded-host": "app.example.test" },
+      "app.example.test",
+    ],
+    [
+      { host: "10.0.0.1", "x-forwarded-host": "app.example.test:443, proxy" },
+      "app.example.test",
+    ],
+    [{ host: "app.example.test", "x-forwarded-host": "" }, "app.example.test"],
+  ])(
+    "passes when the request came to it: %j, %s",
+    async (headers, hostname) => {
+      request.headers = new Headers(headers as Record<string, string>);
+      answer({ ...good, hostname });
+      expect(await verifyRecaptcha("token")).toBe("passed");
+    },
+  );
+
+  it.each([
+    [{ host: "app.example.test" }, "evil.example"],
+    [{ host: "app.example.test" }, "example.test"],
+    [{ host: "app.example.test" }, "app.example.test.evil.example"],
+    [{ host: "app.example.test" }, undefined],
+    [{ host: "app.example.test" }, ""],
+    [{ host: "app.example.test" }, ["app.example.test"]],
+    // The forwarded one counts, not either of them.
+    [
+      { host: "app.example.test", "x-forwarded-host": "other.example.test" },
+      "app.example.test",
+    ],
+    [{}, "app.example.test"],
+    [{}, undefined],
+    [{}, ""],
+    [{ host: "" }, ""],
+  ])("refuses otherwise: %j, %j", async (headers, hostname) => {
+    request.headers = new Headers(headers as Record<string, string>);
+    answer({ ...good, hostname });
+    expect(await verifyRecaptcha("token")).toBe("refused");
+  });
+});
+
 describe("a check that cannot be made lets nobody in", () => {
   it.each([undefined, "", " "])("with the secret %j", async (value) => {
     vi.stubEnv("RECAPTCHA_SECRET_KEY", value);
@@ -100,8 +160,48 @@ describe("a check that cannot be made lets nobody in", () => {
     fetchMock.mockRejectedValueOnce(new TypeError(`failed: ${secret} token`));
     expect(await verifyRecaptcha("token")).toBe("unavailable");
     expect(error).toHaveBeenCalledTimes(1);
-    expect(JSON.stringify(error.mock.calls)).not.toMatch(/made-up|token/);
+    expect(inspect(error.mock.calls, { depth: 10 })).not.toMatch(
+      /made-up|token/,
+    );
   });
+
+  it("when Google does not answer in time", async () => {
+    const clock = new AbortController();
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockReturnValueOnce(clock.signal);
+    // Hangs until its signal says stop, like the real one.
+    fetchMock.mockImplementationOnce(
+      (_, { signal }) =>
+        new Promise((_resolve, reject) => {
+          signal?.addEventListener("abort", () => reject(signal.reason));
+        }),
+    );
+    const result = verifyRecaptcha("token");
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(timeout).toHaveBeenCalledWith(5_000);
+    expect(fetchMock.mock.calls[0]![1].signal).toBe(clock.signal);
+    clock.abort();
+    expect(await result).toBe("unavailable");
+    timeout.mockRestore();
+  });
+
+  it.each([undefined, "", " "])(
+    "with the site key %j, which is logged once",
+    async (value) => {
+      vi.resetModules();
+      const { verifyRecaptcha: verify } = await import("./verify");
+      vi.stubEnv("NEXT_PUBLIC_RECAPTCHA_SITE_KEY", value);
+      // The page had no key to get a token with.
+      expect(await verify(null)).toBe("unavailable");
+      expect(await verify(null)).toBe("unavailable");
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalledTimes(1);
+      const logged = inspect(error.mock.calls, { depth: 10 });
+      expect(logged).toContain("NEXT_PUBLIC_RECAPTCHA_SITE_KEY");
+      expect(logged).not.toContain("made-up");
+    },
+  );
 });
 
 describe("with the bypass for browser tests", () => {

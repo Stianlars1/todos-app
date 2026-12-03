@@ -6,7 +6,10 @@ import { fakeJwt } from "@/test/tokens";
 import { signInAction, signUpAction } from "./actions";
 
 const cookieStore = vi.hoisted(() => ({ set: vi.fn() }));
-vi.mock("next/headers", () => ({ cookies: async () => cookieStore }));
+vi.mock("next/headers", () => ({
+  cookies: async () => cookieStore,
+  headers: async () => new Headers({ host: "app.example.test" }),
+}));
 
 const fetchMock =
   vi.fn<(url: URL | string, init: RequestInit) => Promise<Response>>();
@@ -43,6 +46,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
   vi.stubEnv("API_BASE_URL", "https://api.example.test");
   vi.stubEnv("RECAPTCHA_SECRET_KEY", "made-up-secret");
+  vi.stubEnv("NEXT_PUBLIC_RECAPTCHA_SITE_KEY", "made-up-key");
   vi.stubEnv("E2E_RECAPTCHA_BYPASS", undefined);
 });
 
@@ -62,7 +66,13 @@ const api = (body: BodyInit | null, init?: ResponseInit) =>
 const apiAccepts = () => api(JSON.stringify(session));
 const google = (changes: Record<string, unknown> = {}) =>
   fetchMock.mockResolvedValueOnce(
-    Response.json({ success: true, score: 0.9, action: "signup", ...changes }),
+    Response.json({
+      success: true,
+      score: 0.9,
+      action: "signup",
+      hostname: "app.example.test",
+      ...changes,
+    }),
   );
 
 /** What the API was sent in the last call. */
