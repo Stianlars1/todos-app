@@ -209,7 +209,7 @@ test.describe("leaving sign-in while it waits for the answer", () => {
     request,
   }) => {
     const account = await existingAccount(request, newAccount("slow"));
-    await page.goto("/nb");
+    await page.goto("/nb/sign-in");
     // No page has such a link yet.
     await page.evaluate((href) => {
       const { next } = window as unknown as {
@@ -224,7 +224,7 @@ test.describe("leaving sign-in while it waits for the answer", () => {
       page.getByRole("button", { name: "Signing in…" }),
     ).toBeVisible();
     await page.goBack();
-    await expect(page).toHaveURL("/nb");
+    await expect(page).toHaveURL("/nb/sign-in");
     await expectNoSession(page);
     await expect(page).toHaveURL(target);
     await expectSession(page);
@@ -235,7 +235,7 @@ test.describe("leaving sign-in while it waits for the answer", () => {
     request,
   }) => {
     const account = await existingAccount(request, newAccount("slow"));
-    await page.goto("/nb");
+    await page.goto("/nb/sign-in");
     await page.goto(start);
     await fillSignIn(page, account);
     const dropped = postThatFails(page);
@@ -245,7 +245,7 @@ test.describe("leaving sign-in while it waits for the answer", () => {
     ).toBeVisible();
     await page.goBack();
     await dropped;
-    await expect(page).toHaveURL("/nb");
+    await expect(page).toHaveURL("/nb/sign-in");
     await expectNoSession(page);
   });
 });
