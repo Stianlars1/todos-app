@@ -5,7 +5,8 @@ React 19, TypeScript, Tailwind CSS 4 and shadcn/ui. The API is a separate servic
 
 ## Requirements
 
-Node.js 22 (22.22.2 or newer) or 24 (24.15 or newer), npm.
+Node.js 24 (24.15 or newer) with the npm 11 it ships with. The lockfile is written by npm 11;
+npm 10 (Node 22) refuses it on Linux (`npm ci` reports it out of sync).
 
 ## Commands
 
