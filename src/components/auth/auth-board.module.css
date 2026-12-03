@@ -129,7 +129,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Created is back at its first number: the new task replaced the started one. */
+/* The numbers in the still. Created keeps its first one: the started card is
+   still in the air, and the new task is not there yet. */
 .created .after,
 .inProgress .before,
 .completed .before {

@@ -145,6 +145,30 @@ test.describe("the board beside the form", () => {
     await page.goto("/en/sign-in");
     await expect(board(page)).toBeVisible();
     expect(await animations(page)).toBe(0);
+
+    // The still is a finished picture: every card in view has a place of its
+    // own on the board, and the finished task is among the completed ones.
+    const places = await board(page).evaluate((element) =>
+      [...element.querySelectorAll('[data-slot="auth-board-card"]')]
+        .filter((card) => getComputedStyle(card).opacity !== "0")
+        .map((card) => {
+          const slot = card.parentElement as HTMLElement;
+          const moved = new DOMMatrix(getComputedStyle(slot).transform);
+          return {
+            text: card.textContent,
+            left: Math.round(slot.offsetLeft + moved.m41),
+            top: Math.round(slot.offsetTop + moved.m42),
+          };
+        }),
+    );
+    const leftOf = (task: string) =>
+      places.find(({ text }) => text.includes(task))?.left;
+    expect(places.length).toBeGreaterThan(0);
+    expect(new Set(places.map(({ left, top }) => `${left},${top}`)).size).toBe(
+      places.length,
+    );
+    expect(leftOf("Fix the date bug")).toBeDefined();
+    expect(leftOf("Fix the date bug")).toBe(leftOf("Send the invoice"));
   });
 
   test("runs its loop otherwise", async ({ page }) => {
