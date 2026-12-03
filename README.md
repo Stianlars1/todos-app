@@ -31,16 +31,45 @@ finding is a false positive, add its fingerprint to a `.gitleaksignore` in a pul
 - `react/button-has-type`: a `<button>` without a type inside a form submits the form.
 - `new Date(` and `.toISOString(` are only allowed in `src/lib/date`. A due date is a calendar day and
   must not pass through a time zone.
-- `fetch` is only allowed in `src/server/api`, which is the one way to talk to the API.
+- `fetch` is only allowed in `src/server/api`, which is the one way to talk to the API, and in
+  `src/server/recaptcha/verify.ts`, which asks Google about a sign-up.
 
 ## Environment
 
 No `.env` file is committed; `.gitignore` allows only `.env.example`. The repository is public.
 Copy `.env.example` to `.env.local` for development.
 
-| Variable       | What it is                                                                                                                                                                                |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `API_BASE_URL` | Address of `taskbuddy-api`, without `/api`. Read on the server only. Must be `https`, except for `localhost`, `127.0.0.1` and `[::1]`; otherwise the app treats the API as not configured |
+| Variable                         | What it is                                                                                                                                                                                |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `API_BASE_URL`                   | Address of `taskbuddy-api`, without `/api`. Read on the server only. Must be `https`, except for `localhost`, `127.0.0.1` and `[::1]`; otherwise the app treats the API as not configured |
+| `NEXT_PUBLIC_RECAPTCHA_SITE_KEY` | The public key of a reCAPTCHA v3 site. Put into the sign-up page when the app is built, so a change needs a new build                                                                     |
+| `RECAPTCHA_SECRET_KEY`           | The secret of the same site. Read on the server only: never give it a name that starts with `NEXT_PUBLIC_`. Without it nobody can sign up                                                 |
+| `E2E_RECAPTCHA_BYPASS`           | For the browser tests only, which set it themselves: see below                                                                                                                            |
+
+## Signing in and up
+
+The forms are in `src/components/auth`, their rules in `src/lib/auth-forms.ts` and their server actions in
+`src/server/auth/actions.ts`. The browser and the action check the same rules; the action trusts nothing.
+
+- Without JavaScript, or before the page has its scripts, the browser posts the form itself. Signing in works that
+  way, though `next` is lost. Signing up needs JavaScript, for reCAPTCHA.
+- With JavaScript the action answers a success with the page to go to, which it has checked, and the form loads it as a
+  new document, also when the visitor has gone to another page in the app meanwhile. Without, it is a redirect.
+- Google's script lives as long as the document it is in. So the link from sign-up to sign-in is a plain `<a>`, and a
+  success loads a new document. Do not link out of sign-up with `next/link`. Known limit: the browser's Back button
+  out of sign-up stays in the document, with the script in it. Locking the page and reloading it was tried and taken
+  out again: a visitor could lose what they typed, or be locked out.
+- A new password has at most 72 bytes: the API hashes it with bcrypt, which ignores the rest.
+- Sign-up asks Google (reCAPTCHA v3) for a token on every submit. The action lets the visitor through when Google
+  says `success`, a `score` of at least 0.5, the action `signup` and a `hostname` that is ours. When the check cannot
+  be made, nobody gets in.
+- Our host names are `app.taskbuddy.dev`, the ones Vercel gives in `VERCEL_URL`, `VERCEL_BRANCH_URL` and
+  `VERCEL_PROJECT_PRODUCTION_URL`, and, when `VERCEL` is not set at all, `localhost` and `127.0.0.1`. They are never
+  read from the request. At any other address sign-up is refused, also when the site key allows it.
+- A build without `NEXT_PUBLIC_RECAPTCHA_SITE_KEY` closes sign-up like a missing secret does, and the log says so.
+- The check is left out only when `E2E_RECAPTCHA_BYPASS` is `1`, `VERCEL` is not set at all and `API_BASE_URL` is on
+  this machine. When the flag is set and one of the others is not right, the check is made as always and the log says
+  so. With the bypass the page loads nothing from Google.
 
 ## The session
 
@@ -60,7 +89,18 @@ http-only cookies for this host only: `tb_access` (an hour) and `tb_refresh` (30
   token that was copied works until it expires (an hour), and a copied refresh token can be renewed again and again
   until the user signs in the next time, which revokes it. Closing this needs a change in the API.
 
-The gate is not connected yet: `src/proxy.ts` gets it together with the sign-in page.
+The gate is not connected yet: `src/proxy.ts` gets it in a change of its own.
+
+## Browser tests
+
+`npm run test:e2e` builds the app and starts it on port 3210 (`E2E_PORT`), with a stand-in for the API on the port
+after it (`e2e/support/stub-api.mts`). It keeps its accounts in memory and has the API's shapes and its empty 403s.
+
+- `existingAccount(request)` in `e2e/support/account.ts` makes an account and `signIn(page, account)` signs in with it.
+- The first word of an e-mail address can make the stand-in fail: `newAccount("unreachable")`, `"broken"`,
+  `"explained"` or `"slow"`.
+- To check the stand-in against what the app expects of the real API, start it and run the integration test on it:
+  `node e2e/support/stub-api.mts 3211`, then `API_BASE_URL=http://127.0.0.1:3211 npm run test:integration`.
 
 ## Integration test
 

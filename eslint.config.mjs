@@ -69,7 +69,8 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    files: ["src/server/api/**"],
+    // The API, and the one call to Google.
+    files: ["src/server/api/**", "src/server/recaptcha/verify.ts"],
     rules: {
       "no-restricted-globals": "off",
       "no-restricted-properties": "off",

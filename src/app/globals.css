@@ -167,3 +167,9 @@
     @apply font-sans;
   }
 }
+
+/* Google adds the reCAPTCHA badge to the document and never removes it. It
+   belongs on the page that uses it, which says so on <html> (sign-up-form). */
+html:not([data-recaptcha]) .grecaptcha-badge {
+  visibility: hidden;
+}

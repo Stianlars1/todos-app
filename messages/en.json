@@ -24,13 +24,68 @@
       "title": "Sign in",
       "lead": "Welcome back.",
       "otherPrompt": "New to TaskBuddy?",
-      "otherLink": "Create an account"
+      "otherLink": "Create an account",
+      "submit": "Sign in",
+      "submitting": "Signing in…",
+      "passwordPlaceholder": "Your password",
+      "alerts": {
+        "refused": {
+          "title": "Wrong e-mail or password.",
+          "description": "Check both and try again."
+        },
+        "messageTitle": "We couldn't sign you in."
+      }
     },
     "signUp": {
       "title": "Create your account",
       "lead": "Set up an account to start your first board.",
       "otherPrompt": "Already have an account?",
-      "otherLink": "Sign in"
+      "otherLink": "Sign in",
+      "submit": "Create account",
+      "submitting": "Creating account…",
+      "passwordPlaceholder": "At least 8 characters",
+      "passwordHint": "At least 8 characters, with a letter and a number.",
+      "alerts": {
+        "refused": {
+          "title": "We couldn't create your account.",
+          "description": "Check the fields and try again. If you already have an account, sign in instead."
+        },
+        "messageTitle": "We couldn't create your account."
+      }
+    },
+    "fields": {
+      "firstName": "First name",
+      "firstNamePlaceholder": "Ola",
+      "lastName": "Last name",
+      "lastNamePlaceholder": "Nordmann",
+      "email": "E-mail",
+      "emailPlaceholder": "you@example.com",
+      "password": "Password"
+    },
+    "errors": {
+      "firstNameRequired": "Enter your first name.",
+      "lastNameRequired": "Enter your last name.",
+      "nameTooLong": "Too long. Use at most 255 characters.",
+      "nameHasBrackets": "Leave out the characters '<' and '>'.",
+      "emailInvalid": "Enter a valid e-mail address, like name@example.com.",
+      "passwordRequired": "Enter your password.",
+      "passwordTooShort": "Too short. Use at least 8 characters, with a letter and a number.",
+      "passwordTooSimple": "Use at least one letter and one number.",
+      "passwordTooLong": "Too long. Use at most 72 characters. Letters like æ, ø and å count as two."
+    },
+    "alerts": {
+      "robot": {
+        "title": "We couldn't check that you are not a robot.",
+        "description": "The check is done by Google reCAPTCHA. Make sure your browser doesn't block it, reload the page and try again."
+      },
+      "unavailable": {
+        "title": "Something is wrong on our side.",
+        "description": "It is not because of what you typed. Try again later."
+      },
+      "outdated": {
+        "title": "TaskBuddy has been updated.",
+        "description": "Reload the page and try again."
+      }
     },
     "board": {
       "sendInvoice": "Send the invoice",
