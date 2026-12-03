@@ -7,9 +7,9 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Boards and tasks, in one place.",
     start_url: "/",
     display: "standalone",
-    // The light theme's --background and the brand's --primary.
+    // The light theme's --background, as the document's theme-color.
     background_color: "#f3f4f6",
-    theme_color: "#2363eb",
+    theme_color: "#f3f4f6",
     icons: [
       {
         src: "/android-chrome-192x192.png",

@@ -2,7 +2,6 @@
 
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
-import { useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -13,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-import { themes, type Theme } from "./theme-provider";
+import { isTheme, themes, type Theme } from "./themes";
 
 export type ThemeToggleLabels = {
   /** Accessible name of the button, e.g. "Theme". */
@@ -22,28 +21,11 @@ export type ThemeToggleLabels = {
 
 const icons = { light: Sun, dark: Moon, system: Monitor } as const;
 
-function isTheme(value: string | undefined): value is Theme {
-  return themes.some((theme) => theme === value);
-}
-
-const subscribeToNothing = () => () => {};
-
-/**
- * The stored choice lives in the browser only, so the server and the first
- * client render show no selection; it appears once the component has hydrated.
- */
-function useHydrated() {
-  return useSyncExternalStore(
-    subscribeToNothing,
-    () => true,
-    () => false,
-  );
-}
-
 export function ThemeToggle({ labels }: { labels: ThemeToggleLabels }) {
   const { theme, setTheme } = useTheme();
-  const hydrated = useHydrated();
-  const selected = hydrated && isTheme(theme) ? theme : undefined;
+  // The stored choice is known in the browser only. The menu is rendered when
+  // it opens, which is after hydration, so nothing here differs on the server.
+  const selected = isTheme(theme) ? theme : undefined;
 
   return (
     <DropdownMenu>

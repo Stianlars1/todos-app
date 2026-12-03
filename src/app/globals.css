@@ -12,7 +12,6 @@
   --font-heading: var(--font-sans);
   --font-wordmark: var(--font-inter), var(--font-geist-sans);
   --color-destructive-foreground: var(--destructive-foreground);
-  --color-destructive-text: var(--destructive-text);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-logo-disc: var(--logo-disc);
@@ -39,7 +38,10 @@
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
-  --color-destructive: var(--destructive);
+  /* shadcn/ui uses `destructive` for text, borders, rings and tints. That is
+     the design's --destructive-text, which is legible in both themes;
+     --destructive itself (one dark red in both) is only a base for tints. */
+  --color-destructive: var(--destructive-text);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
