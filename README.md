@@ -74,9 +74,9 @@ http-only cookies for this host only: `tb_access` (an hour) and `tb_refresh` (30
 - Everything under a locale is protected except `/sign-in` and `/sign-up`. A signed-out visitor is sent to sign-in
   with the address in `next`, which can only be a path in this app (`src/server/session/safe-next.ts`).
 - A network error or a 5xx from the API never signs anyone out.
-- Known limit: signing out deletes the cookies in this browser, but the API has no sign-out endpoint yet, so a
-  refresh token that was copied, or a request already on its way, can stay valid until it expires or is used.
-  Closing this needs a change in the API.
+- Known limit: signing out deletes the cookies in this browser, but the API has no sign-out endpoint yet. An access
+  token that was copied works until it expires (an hour), and a copied refresh token can be renewed again and again
+  until the user signs in the next time, which revokes it. Closing this needs a change in the API.
 
 The gate is not connected yet: `src/proxy.ts` gets it in a change of its own.
 

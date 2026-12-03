@@ -44,15 +44,14 @@ const isRead = ({ method }: NextRequest) =>
 /**
  * Whether Next may take the request for a server action, by the same signs as
  * Next itself (`getServerActionRequestMetadata`): the action's id in a header
- * or, from a form that is sent without JavaScript, the content type of a form.
+ * or, from a form that is sent without JavaScript, a body in parts. Next runs no
+ * action for a urlencoded form, so that is an ordinary request.
  */
 function canBeServerAction({ method, headers }: NextRequest): boolean {
   if (method !== "POST") return false;
   const contentType = headers.get("content-type") ?? "";
   return (
-    headers.has("next-action") ||
-    contentType.startsWith("multipart/form-data") ||
-    contentType === "application/x-www-form-urlencoded"
+    headers.has("next-action") || contentType.startsWith("multipart/form-data")
   );
 }
 
@@ -134,9 +133,9 @@ async function decide(request: NextRequest): Promise<Decision> {
 
   // An auth page is for everyone. A server action must check the session itself:
   // its caller expects an answer, not another page. What only looks like one can
-  // still get the static shell of the page (Next runs no action for a urlencoded
-  // form), so a shell must hold no user's data. Everything else goes to sign-in,
-  // whatever its method: Next would answer a PUT with the page too.
+  // still get the static shell of the page, so a shell must hold no user's data.
+  // Everything else goes to sign-in, whatever its method: Next would answer a PUT
+  // with the page too.
   if (place.kind === "auth" || canBeServerAction(request)) {
     return { cookies: keep };
   }

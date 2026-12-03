@@ -347,10 +347,6 @@ describe("methods", () => {
       "from a form with parts",
       { "content-type": "multipart/form-data; boundary=x" },
     ],
-    [
-      "from a plain form",
-      { "content-type": "application/x-www-form-urlencoded" },
-    ],
   ];
 
   it.each(actions)("refreshes a server action, %s", async (_, headers) => {
@@ -380,6 +376,7 @@ describe("methods", () => {
     ["POST", {}],
     ["POST", { "content-type": "application/json" }],
     ["POST", { "content-type": "text/plain;multipart/form-data" }],
+    ["POST", { "content-type": "application/x-www-form-urlencoded" }],
     ["PUT", {}],
     ["PATCH", {}],
     ["DELETE", {}],
