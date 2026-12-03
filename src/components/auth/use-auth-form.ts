@@ -31,16 +31,8 @@ type Options = {
  * lead to a form that has done its work.
  */
 function openDocument(path: string, { leaveNoForm }: { leaveNoForm: boolean }) {
-  const { location } = window;
-  const target = new URL(path, location.href);
-  // To a fragment of the page they are on, the browser only scrolls.
-  const onlyScrolls =
-    target.hash !== "" &&
-    target.pathname === location.pathname &&
-    target.search === location.search;
-  if (leaveNoForm) location.replace(path);
-  else location.assign(path);
-  if (onlyScrolls) location.reload();
+  if (leaveNoForm) window.location.replace(path);
+  else window.location.assign(path);
 }
 
 /**
