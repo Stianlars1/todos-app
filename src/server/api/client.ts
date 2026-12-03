@@ -69,12 +69,18 @@ function messageIn(body: unknown): unknown {
   return typeof status === "number" ? undefined : error;
 }
 
-/** The texts in a request that an error must not repeat: all but the shortest. */
-function sentTexts(token: string | undefined, body: unknown): string[] {
+/**
+ * The passwords and tokens in a request, which an error should not repeat. The
+ * shortest are left out: they are in many ordinary words.
+ */
+function sentSecrets(token: string | undefined, body: unknown): string[] {
   const texts: string[] = [];
   // Visits every value that is sent, however deep.
-  JSON.stringify(body, (_, value: unknown) => {
-    if (typeof value === "string" && value.length > 3) texts.push(value);
+  JSON.stringify(body, (name, value: unknown) => {
+    const isSecret = /password|token/i.test(name);
+    if (isSecret && typeof value === "string" && value.length > 3) {
+      texts.push(value);
+    }
     return value;
   });
   // A text answer can quote the request's JSON, where a quote is escaped.
@@ -85,8 +91,9 @@ function sentTexts(token: string | undefined, body: unknown): string[] {
 /**
  * The API's own words for an error, when it sent any. The format is being
  * changed on the API side, so several shapes are accepted and none is required.
- * Words that repeat something from the request are dropped: that can be the
- * password or a token.
+ * Words that repeat a password or token from the request are dropped. That
+ * catches a plain copy, not every altered one: what keeps these words out of the
+ * logs is that `ApiError` does not print them.
  */
 async function serverMessageOf(
   response: Response,
@@ -153,7 +160,7 @@ export async function apiRequest<Schema extends z.ZodType>({
   if (!response.ok) {
     throw new ApiError(kindOf(response.status), {
       status: response.status,
-      serverMessage: await serverMessageOf(response, sentTexts(token, body)),
+      serverMessage: await serverMessageOf(response, sentSecrets(token, body)),
     });
   }
 

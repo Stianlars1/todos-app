@@ -326,8 +326,8 @@ describe("no secret in an error", () => {
     }
   });
 
-  it("when a 4xx repeats a nested value of the body", async () => {
-    const body = { a: [{ b: "deep-in-request" }], c: "", d: "abc", e: 12345 };
+  it("when a 4xx repeats a nested password of the body", async () => {
+    const body = { a: [{ newPassword: "deep-in-request" }], password: "abc" };
     const call = () =>
       apiRequest({ path: "/api/x", method: "POST", body, schema: z.unknown() });
 
@@ -337,6 +337,13 @@ describe("no secret in an error", () => {
     // Values of at most three characters are in many ordinary words.
     answer(400, "The abc is wrong", "text/plain");
     expect((await failure(call())).serverMessage).toBe("The abc is wrong");
+  });
+
+  it("but a message that names what is no secret is kept", async () => {
+    const taken = `User ${account.email} already exists`;
+    answer(409, JSON.stringify({ message: taken }), json);
+    const error = await failure(signUp({ ...account, lastName: "User" }));
+    expect(error.serverMessage).toBe(taken);
   });
 
   it("nor any of the API's words, which are still there to be read", async () => {
