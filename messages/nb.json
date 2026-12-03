@@ -1,4 +1,24 @@
 {
+  "Metadata": {
+    "description": "Tavler og oppgaver, på ett sted."
+  },
+  "Theme": {
+    "trigger": "Tema",
+    "light": "Lyst",
+    "dark": "Mørkt",
+    "system": "System"
+  },
+  "Language": {
+    "trigger": "Språk"
+  },
+  "NotFound": {
+    "title": "Fant ikke siden",
+    "description": "Siden du leter etter finnes ikke, eller den er flyttet.",
+    "home": "Gå til startsiden"
+  },
+  "Placeholder": {
+    "building": "Den nye appen bygges på denne grenen."
+  },
   "Navbar": {
     "LocaleSwitcher": {
       "language": "{locale}"
