@@ -38,6 +38,24 @@ type Decision = {
 const keep: CookieChange = { kind: "keep" };
 const clear: CookieChange = { kind: "clear" };
 
+const isRead = ({ method }: NextRequest) =>
+  method === "GET" || method === "HEAD";
+
+/**
+ * Whether Next may take the request for a server action, by the same signs as
+ * Next itself (`getServerActionRequestMetadata`): the action's id in a header
+ * or, from a form that is sent without JavaScript, the content type of a form.
+ */
+function canBeServerAction({ method, headers }: NextRequest): boolean {
+  if (method !== "POST") return false;
+  const contentType = headers.get("content-type") ?? "";
+  return (
+    headers.has("next-action") ||
+    contentType.startsWith("multipart/form-data") ||
+    contentType === "application/x-www-form-urlencoded"
+  );
+}
+
 async function checkAccessToken(
   accessToken: string,
 ): Promise<"valid" | "rejected" | "unknown"> {
@@ -91,10 +109,8 @@ async function decide(request: NextRequest): Promise<Decision> {
   if (place.kind === "unlocalized") return { cookies: keep };
 
   const session = readSession(request.cookies);
-  // Anything else is a server action, which answers for itself.
-  const isVisit = request.method === "GET" || request.method === "HEAD";
 
-  if (place.kind === "auth" && isVisit) {
+  if (place.kind === "auth" && isRead(request)) {
     const { signedIn, cookies } = await checkSession(session);
     if (!signedIn) return { cookies };
     const next = searchParams.getAll("next");
@@ -116,7 +132,14 @@ async function decide(request: NextRequest): Promise<Decision> {
     // auth page, where the user goes now, looks again and deletes if need be.
   }
 
-  if (!isVisit) return { cookies: keep };
+  // An auth page is for everyone. A server action must check the session itself:
+  // its caller expects an answer, not another page. What only looks like one can
+  // still get the static shell of the page (Next runs no action for a urlencoded
+  // form), so a shell must hold no user's data. Everything else goes to sign-in,
+  // whatever its method: Next would answer a PUT with the page too.
+  if (place.kind === "auth" || canBeServerAction(request)) {
+    return { cookies: keep };
+  }
   const next = safeNext(`${pathname}${search}`);
   const query = next ? `?${new URLSearchParams({ next })}` : "";
   return {
@@ -142,8 +165,12 @@ export function withSession(
       forwardNoSession(request.cookies);
     }
 
+    // After a 303 the browser asks with GET. A 307 would repeat the method.
     const response = redirectTo
-      ? NextResponse.redirect(new URL(redirectTo, request.url))
+      ? NextResponse.redirect(
+          new URL(redirectTo, request.url),
+          isRead(request) ? 307 : 303,
+        )
       : handleI18n(request);
 
     // On every response, next-intl's redirects included: the old refresh token
@@ -152,6 +179,11 @@ export function withSession(
       writeSessionCookies(response.cookies, cookies.tokens);
     } else if (cookies.kind === "clear") {
       clearSessionCookies(response.cookies);
+    }
+    // Next marks a static page as good for every visitor (`s-maxage`). With one
+    // user's cookies on it, it is not. Next leaves a header that is already set.
+    if (cookies.kind !== "keep") {
+      response.headers.set("cache-control", "private, no-store");
     }
     return response;
   };

@@ -13,9 +13,12 @@ const here = new URL("https://app.invalid");
 /** The address as the URL parser reads it, when it is a path in this app. */
 function parseInside(value: string): URL | null {
   const [path = ""] = value.split(/[?#]/, 1);
-  // The parser drops tabs and newlines and reads a backslash as a slash. No
-  // address made by the app has either.
-  if (/[\u0000-\u001f\u007f]/.test(value) || path.includes("\\")) return null;
+  // The parser drops tabs and newlines and reads a backslash as a slash, and
+  // next-intl stops reading at U+2028 and U+2029. No address made by the app
+  // has any of them.
+  if (/[\u0000-\u001f\u007f\u2028\u2029]/.test(value) || path.includes("\\")) {
+    return null;
+  }
   if (!value.startsWith("/") || !URL.canParse(value, here.href)) return null;
   const url = new URL(value, here);
   if (url.origin !== here.origin) return null;
@@ -26,7 +29,13 @@ function parseInside(value: string): URL | null {
   return url;
 }
 
-/** Decodes what can be decoded and leaves the rest, like the laxest reader. */
+/** U+2028 or U+2029 as `decodeOnce` gives them: a character for every byte. */
+const separatorBytes = /\u00e2\u0080[\u00a8\u00a9]/;
+
+/**
+ * Decodes what can be decoded and leaves the rest, like the laxest reader. One
+ * character for every byte, so UTF-8 is not put together again.
+ */
 function decodeOnce(path: string): string {
   return path.replace(/%([0-9a-f]{2})/gi, (_, hex: string) =>
     String.fromCharCode(Number.parseInt(hex, 16)),
@@ -49,7 +58,8 @@ export function safeNext(value: unknown): string | null {
   for (let count = 0; ; count += 1) {
     const decoded = decodeOnce(path);
     if (decoded === path) break;
-    if (count === maxDecodings || !parseInside(decoded)) return null;
+    if (count === maxDecodings || separatorBytes.test(decoded)) return null;
+    if (!parseInside(decoded)) return null;
     path = decoded;
   }
 

@@ -50,6 +50,10 @@ describe("what leads out of the app is refused", () => {
     " //evil.example",
     "/\u0000/evil.example",
     "/en\t/boards",
+    "/en/sign-in\u2028x",
+    "/en/boards\u2029",
+    "/en/search?q=a\u2028b",
+    "/en#\u2029",
     // Dot segments that resolve to "//evil.example".
     "/.//evil.example",
     "/..//evil.example",
@@ -85,6 +89,12 @@ describe("what leads out of the app is refused", () => {
     "/%252e%252f/evil.example",
     // A broken sequence further on does not stop a lenient decoder.
     "/%252Fevil.example/%25",
+    // Line and paragraph separators, where next-intl stops reading a path.
+    "/en/sign-in%E2%80%A8x",
+    "/en/boards%e2%80%a9",
+    "/en/sign-in%25E2%2580%25A8x",
+    "/en/boards%2525E2%252580%2525A9",
+    "/en/sign-in%E2%80%25A8x",
     // Encoded more often than any real address.
     `/%${"25".repeat(50)}2Fevil.example`,
   ])("also when it only does so after decoding: %s", (value) => {
@@ -112,7 +122,7 @@ describe("other values are refused", () => {
     expect(safeNext(`/en/${"ø".repeat(1000)}`)).toBeNull();
   });
 
-  it("a path the server answers with 400", () => {
+  it("a path the server answers with an error", () => {
     expect(safeNext("/en/100%")).toBeNull();
     expect(safeNext("/en/%ff")).toBeNull();
   });

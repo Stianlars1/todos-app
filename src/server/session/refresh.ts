@@ -5,8 +5,9 @@ import { type ApiErrorKind, isApiError } from "../api/errors";
 
 // The API revokes a refresh token the moment it is used, and a browser sends
 // several requests at a time. So within one server instance a token is used
-// once, and whoever else comes with it gets the same answer. Two instances can
-// still use the same token; the loser is told "rejected" (see gate.ts).
+// once, and whoever else comes with it gets the same answer (during a flood it
+// can be used twice, see `refreshOnce`). Two instances can still use the same
+// token; the loser is told "rejected" (see gate.ts).
 
 export type RefreshResult =
   | { status: "refreshed"; tokens: SessionTokens }
@@ -35,6 +36,11 @@ function forgetOld() {
   }
 }
 
+function keptResult(refreshToken: string): RefreshResult | undefined {
+  forgetOld();
+  return kept.get(refreshToken)?.result;
+}
+
 async function refresh(refreshToken: string): Promise<RefreshResult> {
   try {
     const tokens = await refreshTokens(refreshToken);
@@ -44,9 +50,11 @@ async function refresh(refreshToken: string): Promise<RefreshResult> {
     return result;
   } catch (error) {
     if (!isApiError(error)) throw error;
-    return error.status === 401 || error.status === 403
-      ? { status: "rejected" }
-      : { status: "unavailable", reason: error.kind };
+    if (error.status !== 401 && error.status !== 403) {
+      return { status: "unavailable", reason: error.kind };
+    }
+    // Refused, perhaps because a call beside this one just used the token.
+    return keptResult(refreshToken) ?? { status: "rejected" };
   }
 }
 
@@ -55,14 +63,15 @@ export function refreshOnce(refreshToken: string): Promise<RefreshResult> {
   if (refreshToken.length > maxTokenLength) {
     return Promise.resolve({ status: "rejected" });
   }
-  forgetOld();
-  const known = kept.get(refreshToken);
-  if (known) return Promise.resolve(known.result);
+  const known = keptResult(refreshToken);
+  if (known) return Promise.resolve(known);
   const running = inFlight.get(refreshToken);
   if (running) return running;
 
-  // So many at once is a flood of made-up tokens. Real ones still get their
-  // answer, only without the promise of a single call.
+  // So many at once is a flood of made-up tokens. A real one still gets its
+  // answer, but two requests with it make two calls. The one the API refuses
+  // takes the other's pair from `kept`, and is told "rejected" only when its
+  // refusal arrives before that pair does.
   if (inFlight.size >= maxRemembered) return refresh(refreshToken);
 
   const started = refresh(refreshToken).finally(() => {

@@ -123,6 +123,57 @@ describe("failures", () => {
   });
 });
 
+describe("the same token twice while too many calls are running", () => {
+  /** Fills the memory of running calls; the API answers none until told to. */
+  function flood() {
+    const waiting: (() => void)[] = [];
+    const refused = () => new ApiError("refused", { status: 403 });
+    api.mockImplementation(
+      () => new Promise((_, reject) => waiting.push(() => reject(refused()))),
+    );
+    const calls = Array.from({ length: maxRemembered }, () =>
+      refreshOnce(newToken()),
+    );
+    return async () => {
+      for (const refuse of waiting) refuse();
+      await Promise.all(calls);
+    };
+  }
+
+  it("gives the one the API refused the pair that the other one got", async () => {
+    const endFlood = flood();
+    const token = newToken();
+    api.mockResolvedValueOnce(pair("new"));
+    api.mockRejectedValueOnce(new ApiError("refused", { status: 403 }));
+    const results = await Promise.all([refreshOnce(token), refreshOnce(token)]);
+    expect(api).toHaveBeenCalledTimes(maxRemembered + 2);
+    expect(results).toEqual([
+      { status: "refreshed", tokens: pair("new") },
+      { status: "refreshed", tokens: pair("new") },
+    ]);
+    await endFlood();
+  });
+
+  it("does not use a pair that is too old by then", async () => {
+    const endFlood = flood();
+    const token = newToken();
+    let refuse = () => {};
+    api.mockResolvedValueOnce(pair("new"));
+    api.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          refuse = () => reject(new ApiError("refused", { status: 403 }));
+        }),
+    );
+    const [winner, loser] = [refreshOnce(token), refreshOnce(token)];
+    expect(await winner).toMatchObject({ status: "refreshed" });
+    vi.advanceTimersByTime(keptForMs);
+    refuse();
+    expect(await loser).toEqual({ status: "rejected" });
+    await endFlood();
+  });
+});
+
 describe("memory", () => {
   it("refuses a token no browser cookie can hold, without a call", async () => {
     expect(await refreshOnce("x".repeat(4097))).toEqual({ status: "rejected" });

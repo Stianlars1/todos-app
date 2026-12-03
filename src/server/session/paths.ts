@@ -26,18 +26,25 @@ function canonicalPath(pathname: string): string | undefined {
   }
 }
 
+/**
+ * next-intl takes what follows the locale with `(.*)` (`getNormalizedPathname`),
+ * which ends at a line or paragraph separator: "/en/sign-in\u2028x" is shown as
+ * /en/sign-in. The other two line ends are gone by then, see `canonicalPath`.
+ */
 function splitLocale(path: string): { locale?: Locale; rest: string } {
   const [, first = "", ...others] = path.split("/");
   const locale = routing.locales.find(
     (candidate) => candidate === first.toLowerCase(),
   );
-  return { locale, rest: locale ? `/${others.join("/")}` : path };
+  if (!locale) return { rest: path };
+  const [rest = ""] = others.join("/").split(/[\u2028\u2029]/, 1);
+  return { locale, rest: `/${rest}` };
 }
 
 const isAuthPath = (rest: string) =>
   authPaths.includes(rest.replace(/\/$/, ""));
 
-/** False for a path with a broken `%` sequence, which Next answers with 400. */
+/** False for a path with a broken `%` sequence, which Next answers with 500. */
 export function isWellFormed(pathname: string): boolean {
   return canonicalPath(pathname) !== undefined;
 }
