@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
 import { AuthPanel } from "@/components/auth/auth-panel";
+import { SignUpForm } from "@/components/auth/sign-up-form";
+import { bypassesRecaptcha } from "@/server/recaptcha/bypass";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Auth.signUp");
@@ -9,7 +11,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function SignUpPage() {
-  const t = await getTranslations("Auth.signUp");
+  const [t, shared] = await Promise.all([
+    getTranslations("Auth.signUp"),
+    getTranslations("Auth"),
+  ]);
 
   return (
     <AuthPanel
@@ -23,6 +28,52 @@ export default async function SignUpPage() {
       // On a phone the reCAPTCHA badge lies over the page's lower right corner:
       // the end of the page must be able to scroll clear of it.
       className="max-md:pb-16"
-    />
+    >
+      <SignUpForm
+        // The page is static, so both are decided when the app is built.
+        siteKey={
+          bypassesRecaptcha()
+            ? undefined
+            : process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY || undefined
+        }
+        texts={{
+          firstName: shared("fields.firstName"),
+          firstNamePlaceholder: shared("fields.firstNamePlaceholder"),
+          lastName: shared("fields.lastName"),
+          lastNamePlaceholder: shared("fields.lastNamePlaceholder"),
+          email: shared("fields.email"),
+          emailPlaceholder: shared("fields.emailPlaceholder"),
+          password: shared("fields.password"),
+          passwordPlaceholder: t("passwordPlaceholder"),
+          passwordHint: t("passwordHint"),
+          submit: t("submit"),
+          submitting: t("submitting"),
+          errors: {
+            firstNameRequired: shared("errors.firstNameRequired"),
+            lastNameRequired: shared("errors.lastNameRequired"),
+            nameTooLong: shared("errors.nameTooLong"),
+            emailInvalid: shared("errors.emailInvalid"),
+            passwordTooShort: shared("errors.passwordTooShort"),
+            passwordTooSimple: shared("errors.passwordTooSimple"),
+            passwordTooLong: shared("errors.passwordTooLong"),
+          },
+          alerts: {
+            refused: {
+              title: t("alerts.refused.title"),
+              description: t("alerts.refused.description"),
+            },
+            messageTitle: t("alerts.messageTitle"),
+            robot: {
+              title: shared("alerts.robot.title"),
+              description: shared("alerts.robot.description"),
+            },
+            unavailable: {
+              title: shared("alerts.unavailable.title"),
+              description: shared("alerts.unavailable.description"),
+            },
+          },
+        }}
+      />
+    </AuthPanel>
   );
 }

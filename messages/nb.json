@@ -24,13 +24,63 @@
       "title": "Logg inn",
       "lead": "Velkommen tilbake.",
       "otherPrompt": "Ny på TaskBuddy?",
-      "otherLink": "Opprett konto"
+      "otherLink": "Opprett konto",
+      "submit": "Logg inn",
+      "submitting": "Logger inn …",
+      "passwordPlaceholder": "Passordet ditt",
+      "alerts": {
+        "refused": {
+          "title": "Feil e-post eller passord.",
+          "description": "Sjekk begge og prøv igjen."
+        },
+        "messageTitle": "Vi fikk ikke logget deg inn."
+      }
     },
     "signUp": {
       "title": "Opprett konto",
       "lead": "Lag en konto for å starte din første tavle.",
       "otherPrompt": "Har du allerede en konto?",
-      "otherLink": "Logg inn"
+      "otherLink": "Logg inn",
+      "submit": "Opprett konto",
+      "submitting": "Oppretter konto …",
+      "passwordPlaceholder": "Minst 8 tegn",
+      "passwordHint": "Minst 8 tegn, med en bokstav og et tall.",
+      "alerts": {
+        "refused": {
+          "title": "Vi fikk ikke opprettet kontoen.",
+          "description": "Sjekk feltene og prøv igjen. Har du allerede en konto, kan du logge inn i stedet."
+        },
+        "messageTitle": "Vi fikk ikke opprettet kontoen."
+      }
+    },
+    "fields": {
+      "firstName": "Fornavn",
+      "firstNamePlaceholder": "Ola",
+      "lastName": "Etternavn",
+      "lastNamePlaceholder": "Nordmann",
+      "email": "E-post",
+      "emailPlaceholder": "deg@example.com",
+      "password": "Passord"
+    },
+    "errors": {
+      "firstNameRequired": "Skriv inn fornavnet ditt.",
+      "lastNameRequired": "Skriv inn etternavnet ditt.",
+      "nameTooLong": "For langt. Bruk høyst 255 tegn.",
+      "emailInvalid": "Skriv inn en gyldig e-postadresse, som navn@example.com.",
+      "passwordRequired": "Skriv inn passordet ditt.",
+      "passwordTooShort": "For kort. Bruk minst 8 tegn, med en bokstav og et tall.",
+      "passwordTooSimple": "Bruk minst én bokstav og ett tall.",
+      "passwordTooLong": "For langt. Bruk høyst 72 tegn. Bokstaver som æ, ø og å teller som to."
+    },
+    "alerts": {
+      "robot": {
+        "title": "Vi fikk ikke sjekket at du ikke er en robot.",
+        "description": "Sjekken gjøres av Google reCAPTCHA. Pass på at nettleseren ikke blokkerer den, last siden på nytt og prøv igjen."
+      },
+      "unavailable": {
+        "title": "Noe er galt hos oss.",
+        "description": "Det er ikke på grunn av det du skrev. Prøv igjen senere."
+      }
     },
     "board": {
       "sendInvoice": "Send fakturaen",

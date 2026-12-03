@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 
-import { Link } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
+
+import { AuthLink } from "./next-param";
 
 type AuthPanelProps = {
   heading: string;
@@ -34,12 +35,12 @@ export function AuthPanel({
       {children}
       <p className="text-center text-sm leading-normal text-muted-foreground">
         {other.prompt}{" "}
-        <Link
+        <AuthLink
           href={other.href}
           className="rounded-[2px] text-accent-foreground underline underline-offset-3 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {other.label}
-        </Link>
+        </AuthLink>
       </p>
     </div>
   );
