@@ -115,7 +115,9 @@ test.describe("theme", () => {
         .filter((face) => face.status === "loaded")
         .map((face) => face.family.replaceAll('"', ""));
     });
-    expect(loaded.some((name) => name.startsWith("Inter"))).toBe(true);
-    expect(loaded.some((name) => name.startsWith("Geist"))).toBe(true);
+    // Exact names: "Inter Fallback" and "GeistSans Fallback" are local system
+    // fonts and load even when the real files do not.
+    expect(loaded).toContain("Inter");
+    expect(loaded).toContain("GeistSans");
   });
 });
