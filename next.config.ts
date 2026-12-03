@@ -8,6 +8,9 @@ const nextConfig: NextConfig = {
   turbopack: {
     rules: {
       "*.css": {
+        // `as: "*.css"` makes the result plain CSS: a CSS module would come out
+        // without its class names. The modules do not use Tailwind.
+        condition: { not: { path: "*.module.css" } },
         loaders: ["@tailwindcss/turbopack"],
         as: "*.css",
       },

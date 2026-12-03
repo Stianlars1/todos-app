@@ -19,6 +19,33 @@
   "Placeholder": {
     "building": "Den nye appen bygges på denne grenen."
   },
+  "Auth": {
+    "signIn": {
+      "title": "Logg inn",
+      "lead": "Velkommen tilbake.",
+      "otherPrompt": "Ny på TaskBuddy?",
+      "otherLink": "Opprett konto"
+    },
+    "signUp": {
+      "title": "Opprett konto",
+      "lead": "Lag en konto for å starte din første tavle.",
+      "otherPrompt": "Har du allerede en konto?",
+      "otherLink": "Logg inn"
+    },
+    "board": {
+      "sendInvoice": "Send fakturaen",
+      "callPlumber": "Ring rørleggeren",
+      "payRent": "Betal husleia",
+      "replyToKari": "Svar Kari",
+      "readDraft": "Les utkastet til Ola",
+      "bookFlights": "Bestill flybilletter",
+      "renewPassport": "Forny passet",
+      "waterPlants": "Vann plantene",
+      "orderKeys": "Bestill nye nøkler",
+      "fixDateBug": "Fiks datofeilen",
+      "planSprint": "Planlegg sprinten"
+    }
+  },
   "Navbar": {
     "LocaleSwitcher": {
       "language": "{locale}"

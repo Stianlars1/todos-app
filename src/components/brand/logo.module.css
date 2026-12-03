@@ -1,0 +1,25 @@
+/* The stroke that uncovers the tick. At rest it covers all of it. */
+.draw {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 190;
+  stroke-linejoin: miter;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+/* The tick draws itself once when the page opens. */
+@media (prefers-reduced-motion: no-preference) {
+  .draw {
+    animation: draw 1s 0.35s cubic-bezier(0.6, 0, 0.2, 1) backwards;
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
