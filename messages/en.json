@@ -1,4 +1,24 @@
 {
+  "Metadata": {
+    "description": "Boards and tasks, in one place."
+  },
+  "Theme": {
+    "trigger": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "Language": {
+    "trigger": "Language"
+  },
+  "NotFound": {
+    "title": "Page not found",
+    "description": "The page you are looking for does not exist, or it has moved.",
+    "home": "Go to the start page"
+  },
+  "Placeholder": {
+    "building": "The new app is being built on this branch."
+  },
   "Navbar": {
     "LocaleSwitcher": {
       "language": "{locale}"

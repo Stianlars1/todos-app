@@ -1,0 +1,20 @@
+import { defineRouting } from "next-intl/routing";
+
+export const routing = defineRouting({
+  locales: ["en", "nb"],
+  // Used when neither the remembered choice nor the browser's languages match.
+  defaultLocale: "en",
+  // Every path carries its locale (/en/..., /nb/...): the locale is then part
+  // of the URL and never a request-time read in the layout.
+  localePrefix: "always",
+  // The proxy remembers the last locale visited; keep it for a year.
+  localeCookie: { maxAge: 60 * 60 * 24 * 365 },
+});
+
+export type Locale = (typeof routing.locales)[number];
+
+/** Each language under its own name, whatever the page's language is. */
+export const localeNames: Record<Locale, string> = {
+  en: "English",
+  nb: "Norsk",
+};
