@@ -15,7 +15,8 @@ const publicFiles = readdirSync("public", {
   recursive: true,
   withFileTypes: true,
 })
-  .filter((entry) => entry.isFile())
+  // Finder makes these, and git ignores them by this name: see .gitignore.
+  .filter((entry) => entry.isFile() && entry.name !== ".DS_Store")
   .map(({ parentPath, name }) => `${parentPath}/${name}`.slice("public".length))
   .sort();
 
