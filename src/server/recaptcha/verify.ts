@@ -1,7 +1,5 @@
 import "server-only";
 
-import { headers } from "next/headers";
-
 import { recaptchaAction } from "@/lib/auth-forms";
 
 import { bypassesRecaptcha } from "./bypass";
@@ -39,15 +37,30 @@ function withoutToken(): RecaptchaResult {
   return unavailable("the build had no NEXT_PUBLIC_RECAPTCHA_SITE_KEY");
 }
 
+/** Where the app is reached by the public. */
+const publicHostname = "app.taskbuddy.dev";
+
 /**
- * The host name that the request came to, found the way Next does it when it
- * compares hosts for a server action (parseHostHeader in its action handler).
+ * The host names that are ours. Not read from the request: whoever scripts one
+ * decides what its headers say.
  */
-async function requestHostname(): Promise<string | undefined> {
-  const sent = await headers();
-  const forwarded = sent.get("x-forwarded-host")?.split(",")[0]?.trim();
-  const host = forwarded || sent.get("host");
-  return host?.replace(/:\d+$/, "").toLowerCase() || undefined;
+function isOurHostname(hostname: unknown): boolean {
+  if (typeof hostname !== "string" || !hostname) return false;
+  const {
+    VERCEL,
+    VERCEL_URL,
+    VERCEL_BRANCH_URL,
+    VERCEL_PROJECT_PRODUCTION_URL,
+  } = process.env;
+  const ours = [
+    publicHostname,
+    // Set by Vercel, as a host without a scheme.
+    VERCEL_URL,
+    VERCEL_BRANCH_URL,
+    VERCEL_PROJECT_PRODUCTION_URL,
+    ...(VERCEL === undefined ? ["localhost", "127.0.0.1"] : []),
+  ];
+  return ours.some((name) => name?.toLowerCase() === hostname.toLowerCase());
 }
 
 /** Checks the token that the sign-up form got from Google in the browser. */
@@ -104,8 +117,5 @@ export async function verifyRecaptcha(
     return "refused";
   }
   // The site key is public: a token can be made on any site that uses it.
-  return typeof hostname === "string" &&
-    hostname.toLowerCase() === (await requestHostname())
-    ? "passed"
-    : "refused";
+  return isOurHostname(hostname) ? "passed" : "refused";
 }

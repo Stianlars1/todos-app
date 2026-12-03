@@ -5,8 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { verifyRecaptcha } from "./verify";
 
-const request = vi.hoisted(() => ({ headers: new Headers() }));
-vi.mock("next/headers", () => ({ headers: async () => request.headers }));
+// Whoever scripts the request decides what its headers say.
+const forged = vi.hoisted(() => ({
+  headers: vi.fn(
+    async () =>
+      new Headers({ host: "evil.example", "x-forwarded-host": "evil.example" }),
+  ),
+}));
+vi.mock("next/headers", () => forged);
 
 const fetchMock =
   vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
@@ -17,18 +23,21 @@ const good = {
   success: true,
   score: 0.9,
   action: "signup",
-  hostname: "app.example.test",
+  hostname: "app.taskbuddy.dev",
 };
 
 beforeEach(() => {
   fetchMock.mockReset();
   error.mockReset();
   vi.stubGlobal("fetch", fetchMock);
-  request.headers = new Headers({ host: "app.example.test" });
+  forged.headers.mockClear();
   vi.stubEnv("RECAPTCHA_SECRET_KEY", secret);
   vi.stubEnv("NEXT_PUBLIC_RECAPTCHA_SITE_KEY", "made-up-key");
   vi.stubEnv("E2E_RECAPTCHA_BYPASS", undefined);
   vi.stubEnv("VERCEL", undefined);
+  vi.stubEnv("VERCEL_URL", undefined);
+  vi.stubEnv("VERCEL_BRANCH_URL", undefined);
+  vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", undefined);
   vi.stubEnv("API_BASE_URL", "http://localhost:8080");
 });
 
@@ -85,51 +94,74 @@ describe("the check", () => {
   );
 });
 
-// Like Next compares hosts for server actions: the first `x-forwarded-host`,
-// and `host` without one.
 describe("the host name the token was made on", () => {
+  const onVercel = () => {
+    vi.stubEnv("VERCEL", "1");
+    vi.stubEnv("VERCEL_URL", "app-abc123.vercel.app");
+    vi.stubEnv("VERCEL_BRANCH_URL", "app-git-v2.vercel.app");
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "Production.example.test");
+  };
+  const checked = (hostname: unknown) => {
+    answer({ ...good, hostname });
+    return verifyRecaptcha("token");
+  };
+
   it.each([
-    [{ host: "app.example.test:3000" }, "app.example.test"],
-    [{ host: "App.Example.test" }, "app.example.TEST"],
-    [{ host: "localhost:3000" }, "localhost"],
-    [
-      { host: "10.0.0.1:3000", "x-forwarded-host": "app.example.test" },
-      "app.example.test",
-    ],
-    [
-      { host: "10.0.0.1", "x-forwarded-host": "app.example.test:443, proxy" },
-      "app.example.test",
-    ],
-    [{ host: "app.example.test", "x-forwarded-host": "" }, "app.example.test"],
-  ])(
-    "passes when the request came to it: %j, %s",
-    async (headers, hostname) => {
-      request.headers = new Headers(headers as Record<string, string>);
-      answer({ ...good, hostname });
-      expect(await verifyRecaptcha("token")).toBe("passed");
+    "app.taskbuddy.dev",
+    "App.TaskBuddy.DEV",
+    "app-abc123.vercel.app",
+    "app-git-v2.vercel.app",
+    "production.example.test",
+  ])("passes on Vercel when it is %s", async (hostname) => {
+    onVercel();
+    expect(await checked(hostname)).toBe("passed");
+  });
+
+  it.each(["app.taskbuddy.dev", "localhost", "127.0.0.1"])(
+    "passes outside Vercel when it is %s",
+    async (hostname) => {
+      expect(await checked(hostname)).toBe("passed");
     },
   );
 
   it.each([
-    [{ host: "app.example.test" }, "evil.example"],
-    [{ host: "app.example.test" }, "example.test"],
-    [{ host: "app.example.test" }, "app.example.test.evil.example"],
-    [{ host: "app.example.test" }, undefined],
-    [{ host: "app.example.test" }, ""],
-    [{ host: "app.example.test" }, ["app.example.test"]],
-    // The forwarded one counts, not either of them.
-    [
-      { host: "app.example.test", "x-forwarded-host": "other.example.test" },
-      "app.example.test",
-    ],
-    [{}, "app.example.test"],
-    [{}, undefined],
-    [{}, ""],
-    [{ host: "" }, ""],
-  ])("refuses otherwise: %j, %j", async (headers, hostname) => {
-    request.headers = new Headers(headers as Record<string, string>);
-    answer({ ...good, hostname });
-    expect(await verifyRecaptcha("token")).toBe("refused");
+    "localhost",
+    "127.0.0.1",
+    "evil.example",
+    "taskbuddy.dev",
+    "app.taskbuddy.dev.evil.example",
+    "evil.vercel.app",
+    "",
+    undefined,
+    null,
+    ["app.taskbuddy.dev"],
+  ])("refuses %j on Vercel", async (hostname) => {
+    onVercel();
+    expect(await checked(hostname)).toBe("refused");
+  });
+
+  it.each([
+    "evil.example",
+    "app.taskbuddy.dev.evil.example",
+    "localhost.evil.example",
+    // Vercel's names, which are not set here.
+    "app-abc123.vercel.app",
+    "",
+    undefined,
+  ])("refuses %j outside Vercel", async (hostname) => {
+    expect(await checked(hostname)).toBe("refused");
+  });
+
+  it("does not match an empty name with an empty setting", async () => {
+    vi.stubEnv("VERCEL_URL", "");
+    expect(await checked("")).toBe("refused");
+  });
+
+  it("is not taken from the request's headers", async () => {
+    // They say evil.example, see above.
+    expect(await checked("evil.example")).toBe("refused");
+    expect(await checked("app.taskbuddy.dev")).toBe("passed");
+    expect(forged.headers).not.toHaveBeenCalled();
   });
 });
 

@@ -8,10 +8,7 @@ import { fakeJwt } from "@/test/tokens";
 import { signInAction, signUpAction } from "./actions";
 
 const cookieStore = vi.hoisted(() => ({ set: vi.fn() }));
-vi.mock("next/headers", () => ({
-  cookies: async () => cookieStore,
-  headers: async () => new Headers({ host: "app.example.test" }),
-}));
+vi.mock("next/headers", () => ({ cookies: async () => cookieStore }));
 
 const fetchMock =
   vi.fn<(url: URL | string, init: RequestInit) => Promise<Response>>();
@@ -72,7 +69,7 @@ const google = (changes: Record<string, unknown> = {}) =>
       success: true,
       score: 0.9,
       action: "signup",
-      hostname: "app.example.test",
+      hostname: "app.taskbuddy.dev",
       ...changes,
     }),
   );

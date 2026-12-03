@@ -55,7 +55,12 @@ The forms are in `src/components/auth`, their rules in `src/lib/auth-forms.ts` a
   way, though `next` is lost. Signing up needs JavaScript, for reCAPTCHA.
 - A new password has at most 72 bytes: the API hashes it with bcrypt, which ignores the rest.
 - Sign-up asks Google (reCAPTCHA v3) for a token on every submit. The action lets the visitor through when Google
-  says `success`, a `score` of at least 0.5 and the action `signup`. When the check cannot be made, nobody gets in.
+  says `success`, a `score` of at least 0.5, the action `signup` and a `hostname` that is ours. When the check cannot
+  be made, nobody gets in.
+- Our host names are `app.taskbuddy.dev`, the ones Vercel gives in `VERCEL_URL`, `VERCEL_BRANCH_URL` and
+  `VERCEL_PROJECT_PRODUCTION_URL`, and, when `VERCEL` is not set at all, `localhost` and `127.0.0.1`. They are never
+  read from the request. At any other address sign-up is refused, also when the site key allows it.
+- A build without `NEXT_PUBLIC_RECAPTCHA_SITE_KEY` closes sign-up like a missing secret does, and the log says so.
 - The check is left out only when `E2E_RECAPTCHA_BYPASS` is `1`, `VERCEL` is not set at all and `API_BASE_URL` is on
   this machine. When the flag is set and one of the others is not right, the check is made as always and the log says
   so. With the bypass the page loads nothing from Google.
