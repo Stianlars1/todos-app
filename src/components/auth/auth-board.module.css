@@ -1,0 +1,722 @@
+/* The tilted board on the sign-in and sign-up pages.
+
+   The rules outside the media query draw the finished still, which is what a
+   visitor who asks for reduced motion sees: one task has just been finished and
+   the next is lifted, halfway to its new column. The media query lays the loop
+   on top. Every animation runs on the same clock of 12 seconds, so a percentage
+   is the same moment in all of them.
+
+   The plane and the slots hold a 3D space (`preserve-3d`). Opacity, filter or
+   overflow on one of them flattens it, so the loop fades the cards instead. */
+
+.stage {
+  position: absolute;
+  inset: 0;
+  /* Half of a page of 1440 px. In a narrower half the picture keeps its place
+     from the left and runs further off the page's right edge: cut on the left,
+     the board would melt into the form side, which has the same colour. */
+  min-width: 720px;
+  perspective: 2400px;
+  perspective-origin: 50% 50%;
+}
+
+.plane {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 820px;
+  height: 720px;
+  margin: -360px 0 0 -410px;
+  transform-style: preserve-3d;
+  transform: translate(160px, -24px) rotateX(44deg) rotateY(8deg)
+    rotateZ(-20deg);
+}
+
+/* The board's shadow on the brand colour, some way under it. */
+.floor {
+  position: absolute;
+  inset: 0;
+  border-radius: 28px;
+  background: #071b52;
+  opacity: 0.7;
+  filter: blur(34px);
+  transform: translateZ(-70px);
+}
+
+.edge {
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--border) 60%, var(--background));
+  transform: translateZ(-10px);
+}
+
+.plate {
+  position: absolute;
+  inset: 0;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+}
+
+.header {
+  position: absolute;
+  left: 28px;
+  top: 23px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.heading {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 36px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.create {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 6px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 34px;
+  white-space: nowrap;
+}
+
+.column {
+  position: absolute;
+  top: 84px;
+  width: 248px;
+  height: 612px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.columnTitle {
+  position: absolute;
+  left: 16px;
+  top: 14px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 24px;
+  white-space: nowrap;
+}
+
+.counts {
+  position: absolute;
+  right: 16px;
+  top: 14px;
+  width: 24px;
+  height: 24px;
+}
+
+.before,
+.after {
+  position: absolute;
+  right: 0;
+  top: 0;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Created is back at its first number: the new task replaced the started one. */
+.created .after,
+.inProgress .before,
+.completed .before {
+  opacity: 0;
+}
+
+.slot {
+  position: absolute;
+  width: 224px;
+  height: 84px;
+  transform-style: preserve-3d;
+}
+
+.card {
+  position: absolute;
+  inset: 0;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgb(2 8 23 / 14%);
+  transform: translateZ(8px);
+}
+
+/* Stays on the plane while its card lifts: the gap between the two is what
+   reads as depth. */
+.shadow {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background: rgb(2 8 23 / 38%);
+  filter: blur(12px);
+  opacity: 0;
+  transform: translateZ(9px);
+}
+
+:global(.dark) .shadow {
+  background: rgb(0 0 0 / 85%);
+}
+
+.check {
+  position: absolute;
+  left: 14px;
+  top: 15px;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--muted-foreground);
+  border-radius: 50%;
+}
+
+.check svg {
+  position: absolute;
+  left: -1.5px;
+  top: -1.5px;
+  width: 18px;
+  height: 18px;
+}
+
+.tick {
+  fill: none;
+  stroke: #10260a;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.title {
+  position: absolute;
+  left: 42px;
+  right: 12px;
+  top: 13px;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag {
+  position: absolute;
+  left: 14px;
+  top: 50px;
+  height: 20px;
+  padding: 0 9px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.bar {
+  position: absolute;
+  right: 14px;
+  top: 57px;
+  width: 40px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.done .check {
+  background: var(--success);
+  border-color: var(--success);
+}
+
+.done .tick {
+  stroke-dashoffset: 0;
+}
+
+.done .title {
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+}
+
+.done .bar {
+  opacity: 0.55;
+}
+
+/* Where the cards are in the still. A card moves by 262 px from column to
+   column and by 96 px from row to row. */
+.pushed {
+  transform: translateY(96px);
+}
+
+.finished {
+  transform: translate(262px, 0);
+}
+
+.afterFinished {
+  transform: translateY(-96px);
+}
+
+.started {
+  transform: translate(162px, 115px);
+}
+
+.started .card {
+  border-color: var(--ring);
+  transform: translateZ(60px) rotate(3deg);
+}
+
+.started .shadow {
+  opacity: 1;
+  transform: translateZ(9px) translate(0, 10px) scale(1.03);
+}
+
+.added .card {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .create {
+    animation: press-create 12s infinite;
+  }
+
+  .counts,
+  .card {
+    animation: loop-fade 12s infinite;
+  }
+
+  .created .before {
+    animation: created-before 12s infinite;
+  }
+
+  .created .after {
+    animation: created-after 12s infinite;
+  }
+
+  .inProgress .before {
+    animation: in-progress-before 12s infinite;
+  }
+
+  .inProgress .after {
+    animation: in-progress-after 12s infinite;
+  }
+
+  .completed .before {
+    animation: completed-before 12s infinite;
+  }
+
+  .completed .after {
+    animation: completed-after 12s infinite;
+  }
+
+  .pushed {
+    animation: pushed 12s infinite;
+  }
+
+  .finished {
+    animation: finished 12s infinite;
+  }
+
+  .finished .card {
+    animation:
+      finished-card 12s infinite,
+      loop-fade 12s infinite;
+  }
+
+  .finished .shadow {
+    animation: finished-shadow 12s infinite;
+  }
+
+  .finished .check {
+    animation: finished-check 12s infinite;
+  }
+
+  .finished .tick {
+    animation: finished-tick 12s infinite;
+  }
+
+  .finished .title {
+    animation: finished-title 12s infinite;
+  }
+
+  .afterFinished {
+    animation: after-finished 12s infinite;
+  }
+
+  .started {
+    animation: started 12s infinite;
+  }
+
+  .started .card {
+    animation:
+      started-card 12s infinite,
+      loop-fade 12s infinite;
+  }
+
+  .started .shadow {
+    animation: started-shadow 12s infinite;
+  }
+
+  .afterStarted {
+    animation: after-started 12s infinite;
+  }
+
+  .added {
+    animation: added 12s infinite;
+  }
+
+  .added .card {
+    animation: added-card 12s infinite;
+  }
+}
+
+@keyframes loop-fade {
+  0% {
+    opacity: 0;
+  }
+  4.17%,
+  92.5% {
+    opacity: 1;
+  }
+  96.67%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* 1. The first task in progress is lifted, dropped in Completed and ticked. */
+@keyframes pushed {
+  0%,
+  10% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+  14.58%,
+  100% {
+    transform: translateY(96px);
+  }
+}
+
+@keyframes finished {
+  0%,
+  10.42%,
+  12.5% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+  }
+  16.25% {
+    transform: translate(136px, -16px);
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.2, 1);
+  }
+  20%,
+  100% {
+    transform: translate(262px, 0);
+  }
+}
+
+@keyframes finished-card {
+  0%,
+  10.42% {
+    border-color: var(--border);
+    transform: translateZ(8px);
+    animation-timing-function: cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+  12.5% {
+    border-color: var(--ring);
+    transform: translateZ(60px) rotate(-2deg);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+  }
+  16.25% {
+    border-color: var(--ring);
+    transform: translateZ(60px) rotate(3deg);
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.2, 1);
+  }
+  20% {
+    border-color: var(--ring);
+    transform: translateZ(60px) rotate(0deg);
+  }
+  22.08%,
+  100% {
+    border-color: var(--border);
+    transform: translateZ(8px);
+  }
+}
+
+@keyframes finished-shadow {
+  0%,
+  10.42% {
+    opacity: 0;
+    transform: translateZ(9px);
+    animation-timing-function: cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+  12.5%,
+  20% {
+    opacity: 1;
+    transform: translateZ(9px) translate(0, 10px) scale(1.03);
+  }
+  22.08%,
+  100% {
+    opacity: 0;
+    transform: translateZ(9px);
+  }
+}
+
+@keyframes finished-check {
+  0%,
+  20% {
+    background-color: transparent;
+    border-color: var(--muted-foreground);
+  }
+  21.67%,
+  100% {
+    background-color: var(--success);
+    border-color: var(--success);
+  }
+}
+
+@keyframes finished-tick {
+  0%,
+  20.83% {
+    stroke-dashoffset: 1;
+  }
+  23.75%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes finished-title {
+  0%,
+  21.67% {
+    color: var(--foreground);
+    text-decoration-line: none;
+  }
+  23.33%,
+  100% {
+    color: var(--muted-foreground);
+    text-decoration-line: line-through;
+  }
+}
+
+@keyframes after-finished {
+  0%,
+  16.67% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+  21.25%,
+  100% {
+    transform: translateY(-96px);
+  }
+}
+
+/* 2. The first created task is dragged to the end of In progress. */
+@keyframes started {
+  0%,
+  36.67%,
+  38.75% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+  }
+  42.5% {
+    transform: translate(121px, 88px);
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.2, 1);
+  }
+  46.25%,
+  100% {
+    transform: translate(262px, 192px);
+  }
+}
+
+@keyframes started-card {
+  0%,
+  36.67% {
+    border-color: var(--border);
+    transform: translateZ(8px);
+    animation-timing-function: cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+  38.75% {
+    border-color: var(--ring);
+    transform: translateZ(60px) rotate(-2deg);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+  }
+  42.5% {
+    border-color: var(--ring);
+    transform: translateZ(60px) rotate(3deg);
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.2, 1);
+  }
+  46.25% {
+    border-color: var(--ring);
+    transform: translateZ(60px) rotate(0deg);
+  }
+  48.33%,
+  100% {
+    border-color: var(--border);
+    transform: translateZ(8px);
+  }
+}
+
+@keyframes started-shadow {
+  0%,
+  36.67% {
+    opacity: 0;
+    transform: translateZ(9px);
+    animation-timing-function: cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+  38.75%,
+  46.25% {
+    opacity: 1;
+    transform: translateZ(9px) translate(0, 10px) scale(1.03);
+  }
+  48.33%,
+  100% {
+    opacity: 0;
+    transform: translateZ(9px);
+  }
+}
+
+@keyframes after-started {
+  0%,
+  40.83% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+  45.83%,
+  100% {
+    transform: translateY(-96px);
+  }
+}
+
+/* 3. The Create button is pressed and a new task appears. */
+@keyframes press-create {
+  0%,
+  57.5% {
+    transform: scale(1);
+  }
+  59.17% {
+    transform: scale(0.93);
+  }
+  61.25%,
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes added {
+  0%,
+  60% {
+    transform: translateY(10px) scale(0.96);
+    animation-timing-function: cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+  65%,
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes added-card {
+  0%,
+  60% {
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+  65%,
+  92.5% {
+    opacity: 1;
+  }
+  96.67%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* The numbers change at once, when a card lands or appears. */
+@keyframes created-before {
+  0%,
+  45.82% {
+    opacity: 1;
+  }
+  45.83%,
+  63.32% {
+    opacity: 0;
+  }
+  63.33%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes created-after {
+  0%,
+  45.82% {
+    opacity: 0;
+  }
+  45.83%,
+  63.32% {
+    opacity: 1;
+  }
+  63.33%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes in-progress-before {
+  0%,
+  19.99% {
+    opacity: 1;
+  }
+  20%,
+  45.82% {
+    opacity: 0;
+  }
+  45.83%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes in-progress-after {
+  0%,
+  19.99% {
+    opacity: 0;
+  }
+  20%,
+  45.82% {
+    opacity: 1;
+  }
+  45.83%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes completed-before {
+  0%,
+  19.99% {
+    opacity: 1;
+  }
+  20%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes completed-after {
+  0%,
+  19.99% {
+    opacity: 0;
+  }
+  20%,
+  100% {
+    opacity: 1;
+  }
+}

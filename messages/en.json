@@ -19,6 +19,33 @@
   "Placeholder": {
     "building": "The new app is being built on this branch."
   },
+  "Auth": {
+    "signIn": {
+      "title": "Sign in",
+      "lead": "Welcome back.",
+      "otherPrompt": "New to TaskBuddy?",
+      "otherLink": "Create an account"
+    },
+    "signUp": {
+      "title": "Create your account",
+      "lead": "Set up an account to start your first board.",
+      "otherPrompt": "Already have an account?",
+      "otherLink": "Sign in"
+    },
+    "board": {
+      "sendInvoice": "Send the invoice",
+      "callPlumber": "Call the plumber",
+      "payRent": "Pay the rent",
+      "replyToKari": "Reply to Kari",
+      "readDraft": "Read Ola's draft",
+      "bookFlights": "Book flights",
+      "renewPassport": "Renew passport",
+      "waterPlants": "Water the plants",
+      "orderKeys": "Order new keys",
+      "fixDateBug": "Fix the date bug",
+      "planSprint": "Plan the sprint"
+    }
+  },
   "Navbar": {
     "LocaleSwitcher": {
       "language": "{locale}"
