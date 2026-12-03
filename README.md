@@ -117,8 +117,8 @@ cookies and answers 303 to sign-in in the same language. With and without JavaSc
   again in the action's answer. That render finds no session and goes to sign-in inside the old document, where the
   user's data stays, hidden, until a new document arrives: a race, which a slow network loses. The answer to a form
   the browser posted is a new document, always.
-- Only a POST signs out. With a session cookie every other method gets 405 from Next; without one the gate sends it
-  to sign-in.
+- Only a POST signs out: the route has no other handler. A GET with a session cookie gets 405 from Next; without one
+  the gate sends it to sign-in.
 - A route handler gets none of the checks Next makes for a server action, so the handler makes its own: the request
   must come from a page of this app (`Sec-Fetch-Site: same-origin`, and the host in `Origin` equal to
   `X-Forwarded-Host` or `Host`). Anything else gets 403 and keeps its cookies. Otherwise a form on another site could
