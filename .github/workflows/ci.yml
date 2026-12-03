@@ -94,4 +94,15 @@ jobs:
             echo "Cannot scan: the start of the range (${RANGE_FROM}) is not a commit in this clone."
             exit 1
           fi
+          # `remerge` prints nothing for a merge of more than two branches, so a
+          # range that holds one is refused rather than left partly unscanned.
+          if ! octopus=$(git rev-list --min-parents=3 "${RANGE_FROM}..${RANGE_TO}"); then
+            echo "Cannot scan: the range ${RANGE_FROM}..${RANGE_TO} could not be listed."
+            exit 1
+          fi
+          if [ -n "${octopus}" ]; then
+            echo "Cannot scan: a merge of more than two branches is in the range. Merge the branches one at a time."
+            echo "${octopus}"
+            exit 1
+          fi
           "$RUNNER_TEMP/gitleaks/gitleaks" git --no-banner --redact --log-opts="--diff-merges=remerge ${RANGE_FROM}..${RANGE_TO}"
