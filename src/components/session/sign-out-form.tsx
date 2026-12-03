@@ -1,30 +1,39 @@
 "use client";
 
 import { useLocale } from "next-intl";
-import { useFormStatus } from "react-dom";
 
 import { Button } from "@/components/ui/button";
 import { signOutAction } from "@/server/session/actions";
 
-type Texts = { signOut: string; signingOut: string };
+import { useSignOut } from "./use-sign-out";
 
-/** A form, so that signing out is a POST and works without JavaScript. */
+type Texts = { signOut: string; signingOut: string; failed: string };
+
+/**
+ * A form, so that signing out is a POST and works without JavaScript. The browser
+ * posts to `action` by itself then; with JavaScript the submit handler takes over.
+ */
 export function SignOutForm({ texts }: { texts: Texts }) {
+  const { signOut, pending, failed } = useSignOut();
   return (
-    <form action={signOutAction}>
+    <form
+      action={signOutAction}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void signOut();
+      }}
+      className="flex flex-col items-center gap-2"
+    >
       <input type="hidden" name="locale" value={useLocale()} />
-      <SignOutButton texts={texts} />
+      {/* Not `disabled`, which would take the focus away from it. */}
+      <Button type="submit" variant="outline" aria-disabled={pending}>
+        {pending ? texts.signingOut : texts.signOut}
+      </Button>
+      {failed && (
+        <p role="alert" className="text-sm text-destructive">
+          {texts.failed}
+        </p>
+      )}
     </form>
-  );
-}
-
-function SignOutButton({ texts }: { texts: Texts }) {
-  const { pending } = useFormStatus();
-  return (
-    // Not `disabled`, which would take the focus away from it. A second click
-    // does no harm: there is nothing left to sign out of.
-    <Button type="submit" variant="outline" aria-disabled={pending}>
-      {pending ? texts.signingOut : texts.signOut}
-    </Button>
   );
 }

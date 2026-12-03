@@ -52,6 +52,11 @@ test("a new user signs up, signs out and signs in again", async ({
   await button(page, "Logout").click();
   await expect(page).toHaveURL("/en/sign-in");
   expect(await sessionCookies(page)).toEqual([]);
+  // Nor is the name left in the document, hidden.
+  await expect(button(page, "Sign in")).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.textContent),
+  ).not.toContain("Ærlig-Ås");
   await page.goto("/en");
   await expect(page).toHaveURL("/en/sign-in?next=%2Fen");
 

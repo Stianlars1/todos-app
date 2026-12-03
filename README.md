@@ -105,8 +105,10 @@ The gate is not the only lock: it takes an access cookie at its word.
   the sign-in page has looked at them.
 - When the API is away, it throws, and `src/app/[locale]/error.tsx` shows an error with a button to try again. The
   session is kept.
-- `signOutAction` (`src/server/session/actions.ts`) deletes both cookies and goes to sign-in, also when the proxy renewed
-  the session in the same request. `SignOutForm` in `src/components/session` is the button.
+- Signing out (`src/server/session/actions.ts`) deletes both cookies, also when the proxy renewed the session in the same
+  request. With JavaScript it must end in a new document: Next keeps the page it navigates away from in the old one,
+  hidden, with the user's data. So `endSessionAction` answers with the page to load, and `useSignOut` in
+  `src/components/session` loads it. Without JavaScript `signOutAction` redirects. `SignOutForm` is the button with both.
 
 ## Browser tests
 

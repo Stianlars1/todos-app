@@ -3,6 +3,8 @@ import {
   type BrowserContext,
   expect,
   type Page,
+  type Request,
+  type Route,
   test,
 } from "@playwright/test";
 
@@ -36,6 +38,10 @@ const signInHeading = (page: Page) =>
   page.getByRole("heading", { level: 1, name: "Sign in", exact: true });
 const signOutButton = (page: Page) =>
   page.getByRole("button", { name: "Logout", exact: true });
+
+/** All text in the document, also what is hidden in it. */
+const textOf = (page: Page) =>
+  page.evaluate(() => document.documentElement.textContent);
 
 const get = (
   request: APIRequestContext,
@@ -250,21 +256,41 @@ test.describe("with a session", () => {
 });
 
 test.describe("signing out", () => {
-  /** Whether the name was in view at any time since this was called. */
+  /**
+   * Looks for the name in every frame of every document from now on, also in what
+   * is there and not shown: Next keeps a page it navigates away from, hidden.
+   */
   async function watchForName(page: Page) {
-    await page.evaluate(() => {
-      const seen = window as unknown as { sawName: boolean };
-      seen.sawName = false;
+    let seen = false;
+    await page.exposeFunction("sawName", () => {
+      seen = true;
+    });
+    const watch = () => {
+      const { sawName } = window as unknown as { sawName: () => void };
       const look = () => {
-        seen.sawName ||= document.body.innerText.includes("Kari Nordmann");
+        if (document.documentElement?.textContent.includes("Kari Nordmann")) {
+          sawName();
+        }
         requestAnimationFrame(look);
       };
       look();
+    };
+    await page.addInitScript(watch);
+    await page.evaluate(watch);
+    return { seen: () => seen, forget: () => (seen = false) };
+  }
+
+  const isSignOut = (sent: Request) => sent.method() === "POST";
+
+  /** Holds the sign-out back until the test lets it go. */
+  async function holdSignOut(page: Page) {
+    let letGo = () => {};
+    const held = new Promise<void>((resolve) => (letGo = resolve));
+    await page.route("**", async (route) => {
+      if (isSignOut(route.request())) await held;
+      await route.fallback();
     });
-    return () =>
-      page.evaluate(
-        () => (window as unknown as { sawName?: boolean }).sawName ?? false,
-      );
+    return letGo;
   }
 
   test("deletes the session, and the back button does not bring the page back", async ({
@@ -274,12 +300,15 @@ test.describe("signing out", () => {
   }) => {
     await signIn(page, await existingAccount(request));
     await expect(signedInAs(page)).toBeVisible();
+    const name = await watchForName(page);
+    await expect.poll(name.seen).toBe(true);
     await signOutButton(page).click();
     await expect(page).toHaveURL("/en/sign-in");
     await expect(signInHeading(page)).toBeVisible();
     expect(await sessionCookies(context)).toEqual({});
+    expect(await textOf(page)).not.toContain("Nordmann");
 
-    const sawName = await watchForName(page);
+    name.forget();
     // Slowly, so that a page from the browser's memory would have time to show.
     await page.route(/\/en(\?.*)?$/, async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 500));
@@ -288,7 +317,7 @@ test.describe("signing out", () => {
     await page.goBack();
     await expect(page).toHaveURL("/en/sign-in?next=%2Fen");
     await expect(signInHeading(page)).toBeVisible();
-    expect(await sawName()).toBe(false);
+    expect(name.seen()).toBe(false);
 
     await page.goto("/en");
     await expect(page).toHaveURL("/en/sign-in?next=%2Fen");
@@ -324,6 +353,83 @@ test.describe("signing out", () => {
     await expect(page).toHaveURL("/en/sign-in");
     expect(await sessionCookies(context)).toEqual({});
   });
+
+  test("does one thing when it is clicked twice", async ({ page, request }) => {
+    await signIn(page, await existingAccount(request));
+    await expect(signedInAs(page)).toBeVisible();
+    const faults: string[] = [];
+    page.on("pageerror", ({ message }) => faults.push(message));
+    page.on("console", (message) => {
+      if (message.type() === "error") faults.push(message.text());
+    });
+    let sent = 0;
+    page.on("request", (one) => {
+      if (isSignOut(one)) sent += 1;
+    });
+    await signOutButton(page).dblclick();
+    await expect(page).toHaveURL("/en/sign-in");
+    await expect(signInHeading(page)).toBeVisible();
+    // Also not in a page that is hidden.
+    const errorPages = await page
+      .locator("h1", { hasText: "Something is wrong" })
+      .count();
+    expect({ sent, faults, errorPages }).toEqual({
+      sent: 1,
+      faults: [],
+      errorPages: 0,
+    });
+  });
+
+  test("ends on sign-in also when the page is left meanwhile", async ({
+    page,
+    context,
+    request,
+  }) => {
+    await signIn(page, await existingAccount(request));
+    await expect(signedInAs(page)).toBeVisible();
+    const letGo = await holdSignOut(page);
+    await signOutButton(page).click();
+    await page.getByRole("button", { name: "Language" }).click();
+    await page.getByRole("menuitemradio", { name: "Norsk" }).click();
+    await expect(page.getByText("Logget inn som Kari Nordmann")).toBeVisible();
+    await expect(page).toHaveURL("/nb");
+
+    letGo();
+    await expect(page).toHaveURL("/en/sign-in");
+    await expect(signInHeading(page)).toBeVisible();
+    expect(await sessionCookies(context)).toEqual({});
+    expect(await textOf(page)).not.toContain("Nordmann");
+  });
+
+  for (const [fault, answer] of [
+    ["is lost on its way", (route: Route) => route.abort()],
+    ["fails on the server", (route: Route) => route.fulfill({ status: 500 })],
+  ] as const) {
+    test(`says so when it ${fault}, and can be tried again`, async ({
+      page,
+      context,
+      request,
+    }) => {
+      await signIn(page, await existingAccount(request));
+      await expect(signedInAs(page)).toBeVisible();
+      const before = await sessionCookies(context);
+      await page.route("**", (route) =>
+        isSignOut(route.request()) ? answer(route) : route.fallback(),
+      );
+      await signOutButton(page).click();
+      await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+        "We couldn't sign you out. Reload the page and try again.",
+      );
+      await expect(page).toHaveURL("/en");
+      await expect(signedInAs(page)).toBeVisible();
+      expect(await sessionCookies(context)).toEqual(before);
+
+      await page.unrouteAll();
+      await signOutButton(page).click();
+      await expect(page).toHaveURL("/en/sign-in");
+      expect(await sessionCookies(context)).toEqual({});
+    });
+  }
 
   test("keeps the language", async ({ page, request }) => {
     await signIn(page, await existingAccount(request));

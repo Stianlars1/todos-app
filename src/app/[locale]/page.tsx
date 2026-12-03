@@ -40,7 +40,11 @@ export default async function Home() {
         />
       </div>
       <SignOutForm
-        texts={{ signOut: logout("title"), signingOut: logout("loadingTitle") }}
+        texts={{
+          signOut: logout("title"),
+          signingOut: logout("loadingTitle"),
+          failed: logout("failed"),
+        }}
       />
     </main>
   );
