@@ -40,6 +40,7 @@ const texts = {
     firstNameRequired: "First name missing",
     lastNameRequired: "Last name missing",
     nameTooLong: "Name too long",
+    nameHasBrackets: "Name has brackets",
     emailInvalid: "E-mail wrong",
     passwordTooShort: "Password too short",
     passwordTooSimple: "Password too simple",

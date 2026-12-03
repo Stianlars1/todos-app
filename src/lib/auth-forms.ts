@@ -8,6 +8,7 @@ export type FieldErrorCode =
   | "firstNameRequired"
   | "lastNameRequired"
   | "nameTooLong"
+  | "nameHasBrackets"
   | "emailInvalid"
   | "passwordRequired"
   | "passwordTooShort"
@@ -35,8 +36,14 @@ const email = z
     z.email(code("emailInvalid")).max(maxEmailLength, code("emailInvalid")),
   );
 
+// No < or >: the API's mails do not escape names yet.
 const name = (required: FieldErrorCode) =>
-  z.string().trim().min(1, required).max(maxNameLength, code("nameTooLong"));
+  z
+    .string()
+    .trim()
+    .min(1, required)
+    .max(maxNameLength, code("nameTooLong"))
+    .regex(/^[^<>]*$/, code("nameHasBrackets"));
 
 export const signInSchema = z.object({
   email,

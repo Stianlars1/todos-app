@@ -75,6 +75,29 @@ describe("sign-up", () => {
       lastName: "nameTooLong",
     });
   });
+
+  it.each(["<b>Ola</b>", "Ola <3", "a > b", ">", "Ola<"])(
+    "refuses the name %j",
+    (name) => {
+      expect(signUpErrors({ firstName: name })).toEqual({
+        firstName: "nameHasBrackets",
+      });
+      expect(signUpErrors({ lastName: name })).toEqual({
+        lastName: "nameHasBrackets",
+      });
+    },
+  );
+
+  it.each([
+    "O'Brien",
+    "Åse-Marie",
+    "Jr.",
+    "李",
+    "Ní Dhomhnaill",
+    "D’Arcy & Co",
+  ])("accepts the name %j", (name) => {
+    expect(signUpErrors({ firstName: name, lastName: name })).toEqual({});
+  });
 });
 
 describe("sign-in", () => {

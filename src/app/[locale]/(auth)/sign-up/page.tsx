@@ -49,6 +49,7 @@ export default async function SignUpPage() {
             firstNameRequired: shared("errors.firstNameRequired"),
             lastNameRequired: shared("errors.lastNameRequired"),
             nameTooLong: shared("errors.nameTooLong"),
+            nameHasBrackets: shared("errors.nameHasBrackets"),
             emailInvalid: shared("errors.emailInvalid"),
             passwordTooShort: shared("errors.passwordTooShort"),
             passwordTooSimple: shared("errors.passwordTooSimple"),
