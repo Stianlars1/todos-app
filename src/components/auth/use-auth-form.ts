@@ -1,19 +1,27 @@
 "use client";
 
-import { unstable_rethrow } from "next/navigation";
+import { unstable_isUnrecognizedActionError } from "next/navigation";
 import {
   type FormEvent,
-  startTransition,
   useActionState,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
+  useState,
 } from "react";
 
-import type { AuthAction, AuthFormState } from "@/lib/auth-forms";
+import {
+  type AuthAction,
+  type AuthFormState,
+  scriptField,
+} from "@/lib/auth-forms";
 
 type Options = {
-  /** Runs before the form is sent, and may add to what is sent. */
+  /**
+   * Runs before the form is sent, and may add to what is sent. When the visitor
+   * leaves while it runs, the form is not sent.
+   */
   prepare?: (data: FormData) => Promise<void>;
 };
 
@@ -26,6 +34,12 @@ type Options = {
  * - `submitWith` makes the submit handler, which takes over after that. Nothing
  *   typed is lost, and a call that fails on its way gives an alert and not
  *   Next's error page.
+ *
+ * The handler does not send inside a transition (`useActionState`, or an async
+ * function in `startTransition`): React holds back every navigation until such
+ * a one is done, so a click on a link would seem to do nothing. Next gives the
+ * answer of an action to its caller also when the visitor has navigated
+ * meanwhile, so it arrives here when the form is no longer shown.
  */
 export function useAuthForm<Field extends string>(
   action: AuthAction<Field>,
@@ -37,25 +51,59 @@ export function useAuthForm<Field extends string>(
     // A type that React puts between the two, and that does nothing to this one.
     initial as Awaited<AuthFormState<Field>>,
   );
-  const [state, send, pending] = useActionState<AuthFormState<Field>, FormData>(
-    async (previous, data) => {
-      try {
-        await prepare?.(data);
-        return await action(previous, data);
-      } catch (error) {
-        // The redirect after a success arrives as an error.
-        unstable_rethrow(error);
-        return { alert: { kind: "unavailable" } };
-      }
-    },
-    posted as Awaited<AuthFormState<Field>>,
-  );
+  const [state, setState] = useState<AuthFormState<Field>>(posted);
+  const [pending, setPending] = useState(false);
+
+  // The clean-up also runs when the page is hidden, which is how Next keeps one
+  // it navigates away from.
+  const left = useRef(false);
+  useLayoutEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
+
+  /** False when the visitor left meanwhile, or is on the way out. */
+  async function getReady(data: FormData): Promise<boolean> {
+    let leaving = false;
+    const leave = () => {
+      leaving = true;
+    };
+    // Comes with the click on a link that loads another document.
+    window.addEventListener("beforeunload", leave);
+    try {
+      await prepare?.(data);
+    } finally {
+      window.removeEventListener("beforeunload", leave);
+    }
+    return !leaving && !left.current;
+  }
+
+  /** The answer to show. None when there is nothing to show here any more. */
+  async function send(
+    data: FormData,
+  ): Promise<AuthFormState<Field> | undefined> {
+    try {
+      if (!(await getReady(data))) return undefined;
+      data.set(scriptField, "1");
+      const answer = await action(state, data);
+      if (answer.goTo === undefined) return answer;
+      // A new document, wherever the visitor is by now.
+      window.location.assign(answer.goTo);
+      // Until it is there, the form goes on showing that it is working.
+      return await new Promise<never>(() => {});
+    } catch (error) {
+      const kind = unstable_isUnrecognizedActionError(error)
+        ? "outdated"
+        : "unavailable";
+      return { alert: { kind } };
+    }
+  }
 
   // `pending` is only true after a render: a second Enter can come before it.
   const busy = useRef(false);
-  useEffect(() => {
-    if (!pending) busy.current = false;
-  }, [pending]);
+  const submitted = useRef<FormData>(undefined);
 
   type Validate = (onValid: () => void) => () => Promise<void>;
   /** `validate` is `handleSubmit` from React Hook Form. */
@@ -63,22 +111,38 @@ export function useAuthForm<Field extends string>(
     (validate: Validate) =>
     async (event: FormEvent<HTMLFormElement>): Promise<void> => {
       event.preventDefault();
-      if (busy.current || pending) return;
+      if (busy.current) return;
       busy.current = true;
       const data = new FormData(event.currentTarget);
-      let sent = false;
+      let valid = false;
       await validate(() => {
-        sent = true;
-        startTransition(() => send(data));
+        valid = true;
       })();
-      if (!sent) busy.current = false;
+      if (valid) {
+        submitted.current = data;
+        setPending(true);
+        const answer = await send(data);
+        if (answer) setState(answer);
+        setPending(false);
+      }
+      busy.current = false;
     };
 
   // For someone who does not see the alert, or has it above the window's edge on
-  // a phone. `state` is a new object for every answer, also for the same alert.
+  // a phone. Not for someone who is typing again: the next keys would be lost.
+  // `state` is a new object for every answer, also for the same alert.
   const alertRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (state.alert) alertRef.current?.focus();
+    if (!state.alert) return;
+    const { activeElement } = document;
+    if (activeElement instanceof HTMLInputElement) {
+      // A page that was loaded with the alert has sent nothing itself.
+      const before =
+        submitted.current?.get(activeElement.name) ??
+        activeElement.defaultValue;
+      if (activeElement.value !== before) return;
+    }
+    alertRef.current?.focus();
   }, [state]);
 
   // React Hook Form shows these and moves the focus to the first one. It looks

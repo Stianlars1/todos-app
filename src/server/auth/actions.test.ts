@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { inspect } from "node:util";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeJwt } from "@/test/tokens";
@@ -43,6 +45,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
   vi.stubEnv("API_BASE_URL", "https://api.example.test");
   vi.stubEnv("RECAPTCHA_SECRET_KEY", "made-up-secret");
+  vi.stubEnv("NEXT_PUBLIC_RECAPTCHA_SITE_KEY", "made-up-key");
   vi.stubEnv("E2E_RECAPTCHA_BYPASS", undefined);
 });
 
@@ -62,7 +65,13 @@ const api = (body: BodyInit | null, init?: ResponseInit) =>
 const apiAccepts = () => api(JSON.stringify(session));
 const google = (changes: Record<string, unknown> = {}) =>
   fetchMock.mockResolvedValueOnce(
-    Response.json({ success: true, score: 0.9, action: "signup", ...changes }),
+    Response.json({
+      success: true,
+      score: 0.9,
+      action: "signup",
+      hostname: "app.taskbuddy.dev",
+      ...changes,
+    }),
   );
 
 /** What the API was sent in the last call. */
@@ -128,6 +137,23 @@ describe.each(forms)("$name", ({ submit, beforeApi, values }) => {
     beforeApi();
     apiAccepts();
     expect(await destination(submit({ locale: "en", next }))).toBe(path);
+
+    // The form's script is told the same, and loads the page itself.
+    cookieStore.set.mockClear();
+    beforeApi();
+    apiAccepts();
+    expect(await submit({ locale: "en", next, fromScript: "1" })).toEqual({
+      goTo: path,
+    });
+    expect(cookieStore.set).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not let the form say where to go", async () => {
+    beforeApi();
+    apiAccepts();
+    expect(
+      await submit({ locale: "nb", fromScript: "1", goTo: "//evil.example" }),
+    ).toEqual({ goTo: "/nb" });
   });
 
   it.each(["xx", "//evil.example", ""])(
@@ -152,16 +178,36 @@ describe.each(forms)("$name", ({ submit, beforeApi, values }) => {
     expect(error).not.toHaveBeenCalled();
   });
 
-  it.each([400, 403, 429])("shows the API's own words (%i)", async (status) => {
-    beforeApi();
-    fetchMock.mockResolvedValueOnce(
-      Response.json({ message: "Too many attempts." }, { status }),
-    );
-    expect(await submit()).toEqual({
-      alert: { kind: "message", text: "Too many attempts." },
-      values,
-    });
-  });
+  it.each([400, 422])(
+    "shows the API's own words about the fields (%i)",
+    async (status) => {
+      beforeApi();
+      fetchMock.mockResolvedValueOnce(
+        Response.json({ message: "This address is blocked." }, { status }),
+      );
+      expect(await submit()).toEqual({
+        alert: { kind: "message", text: "This address is blocked." },
+        values,
+      });
+    },
+  );
+
+  // The API writes English only, and we have a text in the visitor's language.
+  it.each([
+    [401, "refused"],
+    [403, "refused"],
+    [409, "refused"],
+    [429, "unavailable"],
+  ])(
+    "has its own text for a %i, whatever the API says",
+    async (status, kind) => {
+      beforeApi();
+      fetchMock.mockResolvedValueOnce(
+        Response.json({ message: "Some English sentence." }, { status }),
+      );
+      expect(await submit()).toEqual({ alert: { kind }, values });
+    },
+  );
 
   it.each([
     ["no network", () => fetchMock.mockRejectedValueOnce(new TypeError("x"))],
@@ -207,8 +253,9 @@ describe.each(forms)("$name", ({ submit, beforeApi, values }) => {
     fetchMock.mockRejectedValueOnce(new TypeError("failed"));
     answers.push(await submit());
     answers.push(await submit({ email: "" }));
-    expect(JSON.stringify(answers)).not.toContain(password);
-    expect(JSON.stringify(error.mock.calls)).not.toContain(password);
+    expect(inspect(answers, { depth: 10 })).not.toContain(password);
+    expect(error).toHaveBeenCalled();
+    expect(inspect(error.mock.calls, { depth: 10 })).not.toContain(password);
   });
 });
 

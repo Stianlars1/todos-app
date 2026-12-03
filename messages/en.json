@@ -73,6 +73,7 @@
       "firstNameRequired": "Enter your first name.",
       "lastNameRequired": "Enter your last name.",
       "nameTooLong": "Too long. Use at most 255 characters.",
+      "nameHasBrackets": "Leave out the characters '<' and '>'.",
       "emailInvalid": "Enter a valid e-mail address, like name@example.com.",
       "passwordRequired": "Enter your password.",
       "passwordTooShort": "Too short. Use at least 8 characters, with a letter and a number.",
@@ -87,6 +88,10 @@
       "unavailable": {
         "title": "Something is wrong on our side.",
         "description": "It is not because of what you typed. Try again later."
+      },
+      "outdated": {
+        "title": "TaskBuddy has been updated.",
+        "description": "Reload the page and try again."
       }
     },
     "board": {

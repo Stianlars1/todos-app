@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { AuthPanel } from "@/components/auth/auth-panel";
 import { SignUpForm } from "@/components/auth/sign-up-form";
 import { bypassesRecaptcha } from "@/server/recaptcha/bypass";
+import { recaptchaSiteKey } from "@/server/recaptcha/verify";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Auth.signUp");
@@ -31,11 +32,7 @@ export default async function SignUpPage() {
     >
       <SignUpForm
         // The page is static, so both are decided when the app is built.
-        siteKey={
-          bypassesRecaptcha()
-            ? undefined
-            : process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY || undefined
-        }
+        siteKey={bypassesRecaptcha() ? undefined : recaptchaSiteKey()}
         texts={{
           firstName: shared("fields.firstName"),
           firstNamePlaceholder: shared("fields.firstNamePlaceholder"),
@@ -52,6 +49,7 @@ export default async function SignUpPage() {
             firstNameRequired: shared("errors.firstNameRequired"),
             lastNameRequired: shared("errors.lastNameRequired"),
             nameTooLong: shared("errors.nameTooLong"),
+            nameHasBrackets: shared("errors.nameHasBrackets"),
             emailInvalid: shared("errors.emailInvalid"),
             passwordTooShort: shared("errors.passwordTooShort"),
             passwordTooSimple: shared("errors.passwordTooSimple"),
@@ -70,6 +68,10 @@ export default async function SignUpPage() {
             unavailable: {
               title: shared("alerts.unavailable.title"),
               description: shared("alerts.unavailable.description"),
+            },
+            outdated: {
+              title: shared("alerts.outdated.title"),
+              description: shared("alerts.outdated.description"),
             },
           },
         }}

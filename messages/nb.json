@@ -73,6 +73,7 @@
       "firstNameRequired": "Skriv inn fornavnet ditt.",
       "lastNameRequired": "Skriv inn etternavnet ditt.",
       "nameTooLong": "For langt. Bruk høyst 255 tegn.",
+      "nameHasBrackets": "Fjern tegnene '<' og '>'.",
       "emailInvalid": "Skriv inn en gyldig e-postadresse, som navn@example.com.",
       "passwordRequired": "Skriv inn passordet ditt.",
       "passwordTooShort": "For kort. Bruk minst 8 tegn, med en bokstav og et tall.",
@@ -87,6 +88,10 @@
       "unavailable": {
         "title": "Noe er galt hos oss.",
         "description": "Det er ikke på grunn av det du skrev. Prøv igjen senere."
+      },
+      "outdated": {
+        "title": "TaskBuddy er oppdatert.",
+        "description": "Last siden på nytt og prøv igjen."
       }
     },
     "board": {

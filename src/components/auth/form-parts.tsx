@@ -8,9 +8,11 @@ import {
   type ReactNode,
   type Ref,
   useId,
+  useEffect,
   useLayoutEffect,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -26,6 +28,7 @@ export type AlertText = { title: string; description: string };
 export type AlertTexts = {
   refused: AlertText;
   unavailable: AlertText;
+  outdated: AlertText;
   /** Sign-up only: the other form has no check for robots. */
   robot?: AlertText;
   /** The line above the API's own words. */
@@ -35,12 +38,19 @@ export type AlertTexts = {
 /**
  * Starts over when the page is left. Next keeps a page it navigates away from in
  * the document, hidden, with everything in it: the password, and an alert that
- * would meet the visitor again on the way back.
+ * would meet the visitor again on the way back. The browser does the same with a
+ * whole document, for its back button.
  */
 export function ForgetWhenHidden({ children }: { children: ReactNode }) {
   const [visit, setVisit] = useState(0);
   // The clean-up also runs when the page is hidden.
   useLayoutEffect(() => () => setVisit((count) => count + 1), []);
+  useEffect(() => {
+    // At once: a document that is put away runs nothing more.
+    const startOver = () => flushSync(() => setVisit((count) => count + 1));
+    window.addEventListener("pagehide", startOver);
+    return () => window.removeEventListener("pagehide", startOver);
+  }, []);
   return <Fragment key={visit}>{children}</Fragment>;
 }
 

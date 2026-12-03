@@ -10,6 +10,7 @@ import {
   type AuthFormState,
   fieldErrorsOf,
   recaptchaField,
+  scriptField,
   type SignInField,
   signInSchema,
   type SignUpField,
@@ -35,15 +36,19 @@ function textIn(data: FormData, name: string): string {
 function alertFor(error: unknown): AuthAlert {
   if (!isApiError(error)) throw error;
   const { kind, status, serverMessage } = error;
-  const saidNo =
+  // The API writes in one language, so its words are shown only where we have
+  // none of our own: about a field that it does not accept.
+  if (kind === "validation" && serverMessage) {
+    return { kind: "message", text: serverMessage };
+  }
+  // A wrong password or a taken e-mail, however the API says so. "refused" is
+  // every other 4xx too: a 429 or a 405 says nothing about those.
+  if (
     kind === "unauthorized" ||
     kind === "validation" ||
     kind === "conflict" ||
-    kind === "refused";
-  if (saidNo && serverMessage) return { kind: "message", text: serverMessage };
-  // "refused" is every other 4xx too. A 403 is how the API answers a wrong
-  // password or a taken e-mail; a 429 or a 405 says nothing about those.
-  if (saidNo && (kind !== "refused" || status === 403)) {
+    (kind === "refused" && status === 403)
+  ) {
     return { kind: "refused" };
   }
   // The error names the kind, the status and the network fault, not the request.
@@ -51,14 +56,21 @@ function alertFor(error: unknown): AuthAlert {
   return { kind: "unavailable" };
 }
 
-/** Never returns: it ends in a redirect, so not inside a `try`. */
-async function enterApp(session: Session, data: FormData): Promise<never> {
+/** Throws when it ends in a redirect, so not inside a `try`. */
+async function enterApp(
+  session: Session,
+  data: FormData,
+): Promise<{ goTo: string }> {
   writeSessionCookies(await cookies(), session);
   const locale = data.get("locale");
   const home = `/${hasLocale(routing.locales, locale) ? locale : routing.defaultLocale}`;
-  // `next` already has its locale, so this is Next's own redirect. Replace: the
-  // back button should not lead to a form that has done its work.
-  redirect(safeNext(data.get("next")) ?? home, RedirectType.replace);
+  // Decided here in both cases: the browser only goes where it is told.
+  const goTo = safeNext(data.get("next")) ?? home;
+  // Next drops a redirect when the visitor navigates before it arrives, and the
+  // router would keep the document, with Google's script in it.
+  if (data.has(scriptField)) return { goTo };
+  // `goTo` already has its locale, so this is Next's own redirect.
+  redirect(goTo, RedirectType.replace);
 }
 
 export async function signInAction(
