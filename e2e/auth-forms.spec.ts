@@ -178,6 +178,53 @@ test.describe("signing in", () => {
     await expect(page).toHaveURL("/en");
     expect(posts).toBe(1);
   });
+
+  // What a page asks for by itself can be on its way when the session comes.
+  // The gate then answers it as it answers anyone who is signed in, with the
+  // way to the first page, and Next has no such part of a page there: a 404.
+  // Here in the worst order: a part of a page that is asked for in advance
+  // leaves when the session is there, and the old document is there to get the
+  // answer, because the next one is late.
+  test("asks for nothing by itself that the session turns into a 404", async ({
+    page,
+    request,
+  }) => {
+    const account = await existingAccount(request);
+    const notFound: string[] = [];
+    const errors: string[] = [];
+    page.on("response", (response) => {
+      if (response.status() === 404) notFound.push(response.url());
+    });
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    page.on("pageerror", (error) => errors.push(error.message));
+
+    let answered = () => {};
+    const signedIn = new Promise<void>((resolve) => (answered = resolve));
+    page.on("response", (response) => {
+      if (response.request().method() === "POST") answered();
+    });
+    await page.route(/[?&]_rsc=/, async (route) => {
+      const part = route.request().headers()["next-router-segment-prefetch"];
+      if (part && part !== "/_tree") await signedIn;
+      await route.fallback();
+    });
+    await page.route(/\/en$/, async (route) => {
+      if (route.request().isNavigationRequest()) {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+      }
+      await route.fallback();
+    });
+
+    await page.goto("/en/sign-in");
+    await fillSignIn(page, account);
+    await submit(page, "Sign in").click();
+    await expect(page).toHaveURL("/en");
+    await expectSession(page);
+    expect(notFound).toEqual([]);
+    expect(errors).toEqual([]);
+  });
 });
 
 // Next drops the redirect of an action when a navigation comes in between, so
