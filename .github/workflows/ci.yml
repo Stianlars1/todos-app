@@ -48,6 +48,14 @@ jobs:
       - run: npx playwright install --with-deps chromium
       # Builds the app and starts it (playwright.config.ts).
       - run: npm run test:e2e
+      - name: Keep the traces of failed tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-test-results
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
 
   secrets:
     name: Secret scan of the new commits
@@ -78,11 +86,12 @@ jobs:
         run: |
           # The history below the first commit of v2 holds an old, known key (to be
           # rotated), so only the new commits are scanned. Commits that arrive
-          # through a merge are part of the range, and a merge commit is compared
-          # with its first parent, so a line added in the merge itself is scanned
-          # too (a plain `git log -p` prints no diff for a merge).
+          # through a merge are part of the range. A plain `git log -p` prints no
+          # diff for a merge commit; `--diff-merges=remerge` prints what the merge
+          # itself adds (a resolved conflict, a line added while merging) and not
+          # what its parents already hold, so nothing is reported twice.
           if ! git cat-file -e "${RANGE_FROM}^{commit}" 2>/dev/null; then
             echo "Cannot scan: the start of the range (${RANGE_FROM}) is not a commit in this clone."
             exit 1
           fi
-          "$RUNNER_TEMP/gitleaks/gitleaks" git --no-banner --redact --log-opts="--diff-merges=first-parent ${RANGE_FROM}..${RANGE_TO}"
+          "$RUNNER_TEMP/gitleaks/gitleaks" git --no-banner --redact --log-opts="--diff-merges=remerge ${RANGE_FROM}..${RANGE_TO}"

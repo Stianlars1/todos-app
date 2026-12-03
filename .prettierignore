@@ -15,5 +15,5 @@ messages
 
 # Written by the shadcn CLI; kept in its formatting so `shadcn diff` shows only
 # the changes made by hand. The tests beside them are ours.
-src/components/ui/**
+src/components/ui/**/*.tsx
 !src/components/ui/**/*.test.tsx

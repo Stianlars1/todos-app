@@ -5,7 +5,7 @@ React 19, TypeScript, Tailwind CSS 4 and shadcn/ui. The API is a separate servic
 
 ## Requirements
 
-Node.js 22.22.2 or newer, npm.
+Node.js 22 (22.22.2 or newer) or 24 (24.15 or newer), npm.
 
 ## Commands
 
@@ -19,7 +19,7 @@ Node.js 22.22.2 or newer, npm.
 | `npm run build`        | Production build                                                 |
 | `npm run test:e2e`     | Playwright, against a production build on port 3210 (`E2E_PORT`) |
 
-CI (`.github/workflows/ci.yml`) runs all of them on every pull request and on every push to `v2`,
+CI (`.github/workflows/ci.yml`) runs all of them except `dev` on every pull request and on every push to `v2`,
 and scans the new commits for secrets (gitleaks). A push to `v2` is scanned from the branch's first
 commit, so a finding on `v2` keeps failing until it is dealt with: rotate the secret, and if the
 finding is a false positive, add its fingerprint to a `.gitleaksignore` in a pull request of its own.
