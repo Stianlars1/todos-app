@@ -15,7 +15,7 @@ vi.mock("@/server/session/actions", () => ({
 
 /** An answer that the test gives when it wants to. */
 function slowAnswer() {
-  let give = (_: { goTo: string }) => {};
+  let give: (answer: { goTo: string }) => void = () => {};
   endSession.mockReturnValueOnce(new Promise((resolve) => (give = resolve)));
   // Another document is more than jsdom can load.
   return () => act(async () => give({ goTo: "#sign-in" }));
