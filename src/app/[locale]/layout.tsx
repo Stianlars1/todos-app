@@ -39,7 +39,7 @@ export const viewport: Viewport = {
 export default async function RootLayout({
   children,
 }: LayoutProps<"/[locale]">) {
-  const [locale, { PageError }] = await Promise.all([
+  const [locale, { PageError, Buttons }] = await Promise.all([
     getLocale(),
     getMessages(),
   ]);
@@ -55,7 +55,9 @@ export default async function RootLayout({
         {/* Client components get the locale, and no messages unless a page
             hands them a namespace: texts are rendered on the server. The
             exception is error.tsx, which no server component renders. */}
-        <NextIntlClientProvider messages={{ PageError }}>
+        <NextIntlClientProvider
+          messages={{ PageError, Buttons: { logout: Buttons.logout } }}
+        >
           <ThemeProvider>{children}</ThemeProvider>
         </NextIntlClientProvider>
       </body>

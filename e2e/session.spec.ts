@@ -38,6 +38,13 @@ const signInHeading = (page: Page) =>
   page.getByRole("heading", { level: 1, name: "Sign in", exact: true });
 const signOutButton = (page: Page) =>
   page.getByRole("button", { name: "Logout", exact: true });
+const ourFault = (page: Page, language: "en" | "nb") =>
+  page.getByRole("heading", {
+    name:
+      language === "en"
+        ? "Something is wrong on our side."
+        : "Noe er galt hos oss.",
+  });
 
 /** All text in the document, also what is hidden in it. */
 const textOf = (page: Page) =>
@@ -462,14 +469,6 @@ test.describe("signing out", () => {
 });
 
 test.describe("when the API is away", () => {
-  const ourFault = (page: Page, language: "en" | "nb") =>
-    page.getByRole("heading", {
-      name:
-        language === "en"
-          ? "Something is wrong on our side."
-          : "Noe er galt hos oss.",
-    });
-
   test("the page says so, keeps the session and can be tried again", async ({
     page,
     context,
@@ -515,4 +514,28 @@ test.describe("when the API is away", () => {
     await expect(signedInAs(page)).toBeVisible();
     expect(await inStub(request, account)).toEqual({ refreshes: 1 });
   });
+
+  // On a shared computer, the session would be there for the next one.
+  for (const expired of [false, true]) {
+    test(`the user can still sign out${expired ? ", also when the session had to be renewed" : ""}`, async ({
+      page,
+      context,
+      request,
+    }) => {
+      const account = await existingAccount(request);
+      await signIn(page, account);
+      if (expired) await expireAccess(context);
+      await inStub(request, account, { away: true });
+      await page.goto("/nb");
+      await expect(ourFault(page, "nb")).toBeVisible();
+
+      await page.getByRole("button", { name: "Logg ut", exact: true }).click();
+      await expect(page).toHaveURL("/nb/sign-in");
+      expect(await sessionCookies(context)).toEqual({});
+
+      await inStub(request, account, { away: false });
+      await page.goto("/nb");
+      await expect(page).toHaveURL("/nb/sign-in?next=%2Fnb");
+    });
+  }
 });

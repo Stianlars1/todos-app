@@ -103,8 +103,8 @@ The gate is not the only lock: it takes an access cookie at its word.
 - A server action is let through whatever the gate finds. When the API rejected the refresh token, the gate hides the
   session from that one request, so `getCurrentUser("en")` goes to sign-in there too. The browser keeps its cookies until
   the sign-in page has looked at them.
-- When the API is away, it throws, and `src/app/[locale]/error.tsx` shows an error with a button to try again. The
-  session is kept.
+- When the API is away, it throws, and `src/app/[locale]/error.tsx` shows an error with a button to try again and
+  one to sign out. The session is kept until the user does.
 - Signing out (`src/server/session/actions.ts`) deletes both cookies, also when the proxy renewed the session in the same
   request. With JavaScript it must end in a new document: Next keeps the page it navigates away from in the old one,
   hidden, with the user's data. So `endSessionAction` answers with the page to load, and `useSignOut` in

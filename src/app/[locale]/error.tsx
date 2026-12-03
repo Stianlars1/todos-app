@@ -3,15 +3,20 @@
 import { useTranslations } from "next-intl";
 import { useTransition } from "react";
 
+import { SignOutForm } from "@/components/session/sign-out-form";
 import { Button } from "@/components/ui/button";
 
 /**
  * Takes the place of a page that could not be made, most often because the API
  * did not answer. In production the error says nothing more than that: the
  * server's log has the rest.
+ *
+ * The session is kept, and is there again when the API is. So the user must be
+ * able to end it here too: the computer may be someone else's.
  */
 export default function PageError({ retry }: { retry: () => void }) {
   const t = useTranslations("PageError");
+  const logout = useTranslations("Buttons.logout");
   const [pending, startTransition] = useTransition();
 
   return (
@@ -30,6 +35,13 @@ export default function PageError({ retry }: { retry: () => void }) {
       >
         {pending ? t("retrying") : t("retry")}
       </Button>
+      <SignOutForm
+        texts={{
+          signOut: logout("title"),
+          signingOut: logout("loadingTitle"),
+          failed: logout("failed"),
+        }}
+      />
     </main>
   );
 }
