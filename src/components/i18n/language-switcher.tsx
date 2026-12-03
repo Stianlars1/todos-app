@@ -18,7 +18,10 @@ function isLocale(value: string): value is Locale {
   return routing.locales.some((locale) => locale === value);
 }
 
-/** Shows the same page in another language; the proxy remembers the choice. */
+/**
+ * Shows the same page in another language. next-intl stores the choice in a
+ * cookie, which the proxy reads when a path comes without a locale.
+ */
 export function LanguageSwitcher({ label }: { label: string }) {
   const locale = useLocale();
   const pathname = usePathname();
@@ -35,7 +38,11 @@ export function LanguageSwitcher({ label }: { label: string }) {
         <DropdownMenuRadioGroup
           value={locale}
           onValueChange={(value) => {
-            if (isLocale(value)) router.replace(pathname, { locale: value });
+            if (!isLocale(value)) return;
+            // `pathname` has no query or fragment: keep both, a link from a
+            // mail (?token=...) must survive a change of language.
+            const { search, hash } = window.location;
+            router.replace(`${pathname}${search}${hash}`, { locale: value });
           }}
         >
           {routing.locales.map((value) => (

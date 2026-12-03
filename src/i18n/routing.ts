@@ -7,7 +7,8 @@ export const routing = defineRouting({
   // Every path carries its locale (/en/..., /nb/...): the locale is then part
   // of the URL and never a request-time read in the layout.
   localePrefix: "always",
-  // The proxy remembers the last locale visited; keep it for a year.
+  // The locale last chosen or visited is kept in a cookie (NEXT_LOCALE) for a
+  // year; without `maxAge` it would end with the browser session.
   localeCookie: { maxAge: 60 * 60 * 24 * 365 },
 });
 
