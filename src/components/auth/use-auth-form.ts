@@ -26,6 +26,16 @@ type Options = {
 };
 
 /**
+ * Loads a page of this app as a new document, wherever the visitor is by now.
+ * From the form itself it takes the form's place: the back button should not
+ * lead to a form that has done its work.
+ */
+function openDocument(path: string, { leaveNoForm }: { leaveNoForm: boolean }) {
+  if (leaveNoForm) window.location.replace(path);
+  else window.location.assign(path);
+}
+
+/**
  * Sends a form to its server action, in two ways.
  *
  * - `formAction` goes on the <form>. The browser posts to it by itself when the
@@ -89,8 +99,7 @@ export function useAuthForm<Field extends string>(
       data.set(scriptField, "1");
       const answer = await action(state, data);
       if (answer.goTo === undefined) return answer;
-      // A new document, wherever the visitor is by now.
-      window.location.assign(answer.goTo);
+      openDocument(answer.goTo, { leaveNoForm: !left.current });
       // Until it is there, the form goes on showing that it is working.
       return await new Promise<never>(() => {});
     } catch (error) {

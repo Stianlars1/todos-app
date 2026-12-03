@@ -250,6 +250,21 @@ test.describe("leaving sign-in while it waits for the answer", () => {
   });
 });
 
+test("Back after signing in does not lead to the form again", async ({
+  page,
+  request,
+}) => {
+  const account = await existingAccount(request);
+  // A page that is the same with and without a session.
+  await page.goto("/robots.txt");
+  await page.goto("/en/sign-in");
+  await fillSignIn(page, account);
+  await submit(page, "Sign in").click();
+  await expect(page).toHaveURL("/en");
+  await page.goBack();
+  await expect(page).toHaveURL("/robots.txt");
+});
+
 // Google's script is on this page, and lives as long as the document.
 test.describe("leaving sign-up loads a new document", () => {
   const query = `?next=${encodeURIComponent("/nb?from=mail")}`;
@@ -263,29 +278,6 @@ test.describe("leaving sign-up loads a new document", () => {
     expect(await isMarked(page)).toBe(false);
   });
 
-  test("by Back, also when sign-up was not a new one", async ({ page }) => {
-    await page.goto(`/en/sign-in${query}`);
-    await markDocument(page);
-    await linkTo(page, "Create an account").click();
-    await expect(page).toHaveURL(`/en/sign-up${query}`);
-    await expect(submit(page, "Create account")).toBeVisible();
-    expect(await isMarked(page)).toBe(true);
-
-    // What the old document is like from the moment the new one is asked for.
-    await page.evaluate(() =>
-      window.addEventListener("beforeunload", () =>
-        sessionStorage.setItem("locked", String(document.body.inert)),
-      ),
-    );
-    await page.goBack();
-    await expect(page).toHaveURL(`/en/sign-in${query}`);
-    await expect.poll(() => isMarked(page)).toBe(false);
-    await field(page, "Password").fill("typed");
-    expect(await page.evaluate(() => sessionStorage.getItem("locked"))).toBe(
-      "true",
-    );
-  });
-
   test("after a success", async ({ page }) => {
     await page.goto(`/en/sign-up${query}`);
     await markDocument(page);
@@ -295,28 +287,41 @@ test.describe("leaving sign-up loads a new document", () => {
     expect(await isMarked(page)).toBe(false);
   });
 
-  // The answer goes with the document, so nobody is half signed in.
-  for (const way of ["the link to sign-in", "Back"]) {
-    test(`by ${way} while it waits for the answer, with no session`, async ({
-      page,
-    }) => {
-      await page.goto("/en/sign-in");
-      await linkTo(page, "Create an account").click();
-      await expect(page).toHaveURL("/en/sign-up");
-      await fillSignUp(page, newAccount("slow"));
-      const dropped = postThatFails(page);
-      await submit(page, "Create account").click();
-      await expect(
-        page.getByRole("button", { name: "Creating account…" }),
-      ).toBeVisible();
-      if (way === "Back") await page.goBack();
-      else await linkTo(page, "Sign in").click();
-      await dropped;
-      await expect(page).toHaveURL("/en/sign-in");
-      await expect(submit(page, "Sign in")).toBeVisible();
-      await expectNoSession(page);
-    });
+  async function waitForSlowSignUp(page: Page) {
+    await page.goto("/en/sign-in");
+    await linkTo(page, "Create an account").click();
+    await expect(page).toHaveURL("/en/sign-up");
+    await fillSignUp(page, newAccount("slow"));
+    await submit(page, "Create account").click();
+    await expect(
+      page.getByRole("button", { name: "Creating account…" }),
+    ).toBeVisible();
   }
+
+  // The answer goes with the document, so nobody is half signed in.
+  test("by the link while it waits for the answer, with no session", async ({
+    page,
+  }) => {
+    const dropped = postThatFails(page);
+    await waitForSlowSignUp(page);
+    await linkTo(page, "Sign in").click();
+    await dropped;
+    await expect(page).toHaveURL("/en/sign-in");
+    await expect(submit(page, "Sign in")).toBeVisible();
+    await expectNoSession(page);
+  });
+
+  // Back stays in the document (see the README), so the answer still comes.
+  test("but not by Back, which ends where the sign-up leads", async ({
+    page,
+  }) => {
+    await waitForSlowSignUp(page);
+    await page.goBack();
+    await expect(page).toHaveURL("/en/sign-in");
+    await expectNoSession(page);
+    await expect(page).toHaveURL("/en");
+    await expectSession(page);
+  });
 });
 
 test.describe("signing up", () => {

@@ -152,6 +152,16 @@ describe("the host name the token was made on", () => {
     expect(await checked(hostname)).toBe("refused");
   });
 
+  it("says in the log which host a token was refused for", async () => {
+    await checked("new.taskbuddy.example");
+    expect(error).toHaveBeenCalledExactlyOnceWith(
+      'A reCAPTCHA token was refused, made on "new.taskbuddy.example"',
+    );
+    error.mockClear();
+    await checked(`${"x".repeat(500)}`);
+    expect(String(error.mock.calls[0]?.[0]).length).toBeLessThan(200);
+  });
+
   it("does not match an empty name with an empty setting", async () => {
     vi.stubEnv("VERCEL_URL", "");
     expect(await checked("")).toBe("refused");

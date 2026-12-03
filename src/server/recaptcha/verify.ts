@@ -117,5 +117,10 @@ export async function verifyRecaptcha(
     return "refused";
   }
   // The site key is public: a token can be made on any site that uses it.
-  return isOurHostname(hostname) ? "passed" : "refused";
+  if (isOurHostname(hostname)) return "passed";
+  // Or the app got an address that is missing in the list, and nobody can sign up.
+  console.error(
+    `A reCAPTCHA token was refused, made on ${JSON.stringify(hostname)?.slice(0, 100)}`,
+  );
+  return "refused";
 }
