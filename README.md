@@ -100,6 +100,9 @@ The gate is not the only lock: it takes an access cookie at its word.
   when the app is built, and is sent to everyone: no user's data belongs there.
 - When the API rejects the token, it goes to sign-in. There the gate asks the API again, renews the session or deletes
   the cookies, and so does not send the user back to the same page in a loop.
+- A server action is let through whatever the gate finds. When the API rejected the refresh token, the gate hides the
+  session from that one request, so `getCurrentUser("en")` goes to sign-in there too. The browser keeps its cookies until
+  the sign-in page has looked at them.
 - When the API is away, it throws, and `src/app/[locale]/error.tsx` shows an error with a button to try again. The
   session is kept.
 - `signOutAction` (`src/server/session/actions.ts`) deletes both cookies and goes to sign-in, also when the proxy renewed

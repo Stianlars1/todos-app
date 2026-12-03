@@ -368,6 +368,9 @@ describe("methods", () => {
         const result = await visit("/en/boards", cookies, "POST", headers);
         expect(result).toMatchObject({ continues: true, redirectedTo: null });
         expect(result.session).toEqual({});
+        // A token that was rejected is not shown to the action, which would
+        // take it for one the API could not be asked about.
+        expect(result.forwardedCookie).toBe("theme=dark");
       }
     },
   );

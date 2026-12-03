@@ -36,7 +36,8 @@ export const getCurrentUser = cache(
         if (!isApiError(error) || error.kind !== "unauthorized") throw error;
       }
     } else if (refreshToken) {
-      // The proxy would have refreshed, had the API answered. Not tried here: the
+      // The proxy would have refreshed, had the API given a usable answer, and
+      // would have hidden a token that was rejected (gate.ts). Not tried here: the
       // API takes the token once, and a render cannot store the new pair.
       throw new ApiError("network");
     }

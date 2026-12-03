@@ -1,7 +1,12 @@
 // @vitest-environment node
+import { NextRequest } from "next/server";
+import createMiddleware from "next-intl/middleware";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { routing } from "@/i18n/routing";
+
 import { getCurrentUser } from "./current-user";
+import { withSession } from "./gate";
 
 const request = vi.hoisted(() => ({ cookies: {} as Record<string, string> }));
 vi.mock("next/headers", () => ({
@@ -81,5 +86,72 @@ describe("the current user", () => {
     request.cookies = { tb_refresh: "r" };
     await expect(getCurrentUser()).rejects.toMatchObject({ kind: "network" });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+// The gate lets an action through whatever it finds out about the session, and
+// the action sees only the cookies the gate hands on.
+describe("the current user in a server action, behind the gate", () => {
+  const proxy = withSession(createMiddleware(routing));
+
+  /** Calls an action that asks who the user is, the way Next does. */
+  async function callAction(sent: Record<string, string>) {
+    const cookie = Object.entries(sent).map((pair) => pair.join("="));
+    const response = await proxy(
+      new NextRequest("http://localhost:3210/en/boards", {
+        method: "POST",
+        headers: { cookie: cookie.join("; "), "next-action": "00ab" },
+      }),
+    );
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+    // Next takes these headers for the request's own. One that is in the first
+    // and has no value is gone.
+    expect(response.headers.get("x-middleware-override-headers")).toBeTruthy();
+    const handedOn = response.headers.get("x-middleware-request-cookie") ?? "";
+    request.cookies = Object.fromEntries(
+      handedOn
+        .split("; ")
+        .filter(Boolean)
+        .map((pair) => pair.split("=") as [string, string]),
+    );
+    const action = async () => {
+      "use server";
+      return { name: (await getCurrentUser("en")).firstName };
+    };
+    return { result: action(), setCookies: response.headers.getSetCookie() };
+  }
+
+  it.each([401, 403])(
+    "goes to sign-in when the refresh gets %i, and the browser keeps its cookies",
+    async (status) => {
+      fetchMock.mockResolvedValueOnce(new Response(null, { status }));
+      const call = await callAction({ tb_refresh: `rejected-${status}` });
+      await expect(call.result).rejects.toMatchObject(toSignIn("en"));
+      expect(call.setCookies.join()).not.toContain("tb_");
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each<[string, () => void]>([
+    ["no answer", () => fetchMock.mockRejectedValueOnce(new TypeError("x"))],
+    [
+      "a 503",
+      () =>
+        fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 })),
+    ],
+  ])("is an error when the refresh gets %s", async (_, answer) => {
+    answer();
+    const call = await callAction({ tb_refresh: "perhaps-fine" });
+    await expect(call.result).rejects.toMatchObject({ kind: "network" });
+    expect(call.setCookies.join()).not.toContain("tb_");
+  });
+
+  it("is the user when the refresh gave a new pair", async () => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ accessToken: "new", refreshToken: "newer", user }),
+    );
+    fetchMock.mockResolvedValueOnce(Response.json(user));
+    const call = await callAction({ tb_refresh: "good" });
+    expect(await call.result).toEqual({ name: "Kari" });
   });
 });
