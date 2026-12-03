@@ -21,7 +21,7 @@ describe("Button", () => {
   it("adds no type to the element it is merged into", () => {
     render(
       <Button asChild>
-        <a href="/somewhere">Go</a>
+        <a href="https://example.com/">Go</a>
       </Button>,
     );
     expect(screen.getByRole("link", { name: "Go" }).hasAttribute("type")).toBe(
