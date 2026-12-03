@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
@@ -21,12 +22,50 @@ export type ThemeToggleLabels = {
 
 const icons = { light: Sun, dark: Moon, system: Monitor } as const;
 
-export function ThemeToggle({ labels }: { labels: ThemeToggleLabels }) {
+/**
+ * The themes, for a menu. With `titled` the group has `labels.trigger` as its
+ * heading, for a menu that holds more than the themes.
+ */
+export function ThemeOptions({
+  labels,
+  titled = false,
+}: {
+  labels: ThemeToggleLabels;
+  titled?: boolean;
+}) {
   const { theme, setTheme } = useTheme();
   // The stored choice is known in the browser only. The menu is rendered when
   // it opens, which is after hydration, so nothing here differs on the server.
   const selected = isTheme(theme) ? theme : undefined;
 
+  return (
+    <DropdownMenuRadioGroup
+      aria-label={titled ? labels.trigger : undefined}
+      value={selected}
+      onValueChange={(value) => {
+        if (isTheme(value)) setTheme(value);
+      }}
+    >
+      {titled && (
+        <DropdownMenuLabel aria-hidden="true">
+          {labels.trigger}
+        </DropdownMenuLabel>
+      )}
+      {themes.map((value) => {
+        const Icon = icons[value];
+        return (
+          <DropdownMenuRadioItem key={value} value={value}>
+            <Icon aria-hidden="true" />
+            {labels[value]}
+          </DropdownMenuRadioItem>
+        );
+      })}
+    </DropdownMenuRadioGroup>
+  );
+}
+
+/** A button with the themes in a menu of its own. */
+export function ThemeToggle({ labels }: { labels: ThemeToggleLabels }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -38,22 +77,7 @@ export function ThemeToggle({ labels }: { labels: ThemeToggleLabels }) {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuRadioGroup
-          value={selected}
-          onValueChange={(value) => {
-            if (isTheme(value)) setTheme(value);
-          }}
-        >
-          {themes.map((value) => {
-            const Icon = icons[value];
-            return (
-              <DropdownMenuRadioItem key={value} value={value}>
-                <Icon aria-hidden="true" />
-                {labels[value]}
-              </DropdownMenuRadioItem>
-            );
-          })}
-        </DropdownMenuRadioGroup>
+        <ThemeOptions labels={labels} />
       </DropdownMenuContent>
     </DropdownMenu>
   );
