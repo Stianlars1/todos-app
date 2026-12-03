@@ -137,6 +137,23 @@ describe.each(forms)("$name", ({ submit, beforeApi, values }) => {
     beforeApi();
     apiAccepts();
     expect(await destination(submit({ locale: "en", next }))).toBe(path);
+
+    // The form's script is told the same, and loads the page itself.
+    cookieStore.set.mockClear();
+    beforeApi();
+    apiAccepts();
+    expect(await submit({ locale: "en", next, fromScript: "1" })).toEqual({
+      goTo: path,
+    });
+    expect(cookieStore.set).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not let the form say where to go", async () => {
+    beforeApi();
+    apiAccepts();
+    expect(
+      await submit({ locale: "nb", fromScript: "1", goTo: "//evil.example" }),
+    ).toEqual({ goTo: "/nb" });
   });
 
   it.each(["xx", "//evil.example", ""])(

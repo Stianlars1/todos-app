@@ -81,6 +81,10 @@
       "unavailable": {
         "title": "Something is wrong on our side.",
         "description": "It is not because of what you typed. Try again later."
+      },
+      "outdated": {
+        "title": "TaskBuddy has been updated.",
+        "description": "Reload the page and try again."
       }
     },
     "board": {

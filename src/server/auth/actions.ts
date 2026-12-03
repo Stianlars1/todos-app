@@ -10,6 +10,7 @@ import {
   type AuthFormState,
   fieldErrorsOf,
   recaptchaField,
+  scriptField,
   type SignInField,
   signInSchema,
   type SignUpField,
@@ -55,14 +56,21 @@ function alertFor(error: unknown): AuthAlert {
   return { kind: "unavailable" };
 }
 
-/** Never returns: it ends in a redirect, so not inside a `try`. */
-async function enterApp(session: Session, data: FormData): Promise<never> {
+/** Throws when it ends in a redirect, so not inside a `try`. */
+async function enterApp(
+  session: Session,
+  data: FormData,
+): Promise<{ goTo: string }> {
   writeSessionCookies(await cookies(), session);
   const locale = data.get("locale");
   const home = `/${hasLocale(routing.locales, locale) ? locale : routing.defaultLocale}`;
-  // `next` already has its locale, so this is Next's own redirect. Replace: the
-  // back button should not lead to a form that has done its work.
-  redirect(safeNext(data.get("next")) ?? home, RedirectType.replace);
+  // Decided here in both cases: the browser only goes where it is told.
+  const goTo = safeNext(data.get("next")) ?? home;
+  // Next drops a redirect when the visitor navigates before it arrives, and the
+  // router would keep the document, with Google's script in it.
+  if (data.has(scriptField)) return { goTo };
+  // `goTo` already has its locale, so this is Next's own redirect.
+  redirect(goTo, RedirectType.replace);
 }
 
 export async function signInAction(

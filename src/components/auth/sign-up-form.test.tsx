@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -50,6 +56,7 @@ const texts = {
     refused: text("Refused"),
     robot: text("Robot"),
     unavailable: text("Unavailable"),
+    outdated: text("Outdated"),
     messageTitle: "Not created",
   },
 };
@@ -63,6 +70,8 @@ const typed = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Leaving for another address loads a document, which jsdom cannot do.
+  window.history.replaceState(null, "", "/nb/sign-up");
   mocks.recaptchaToken.mockResolvedValue("made-up-token");
   mocks.action.mockResolvedValue({
     alert: { kind: "refused" },
@@ -100,6 +109,7 @@ it("gets a token for every submit and sends it with the fields", async () => {
     email: "ola@example.test",
     password: "taskbuddy1",
     recaptchaToken: "made-up-token",
+    fromScript: "1",
   });
 
   mocks.recaptchaToken.mockResolvedValue("another-token");
@@ -131,6 +141,50 @@ it("marks the page for Google's badge, only while it is there", () => {
   expect(document.documentElement.dataset.recaptcha).toBe("");
   leave();
   expect(document.documentElement.dataset.recaptcha).toBeUndefined();
+});
+
+/** A token that the test hands over when it wants to. */
+function slowToken() {
+  let give = () => {};
+  mocks.recaptchaToken.mockReturnValueOnce(
+    new Promise((resolve) => (give = () => resolve("late-token"))),
+  );
+  return () => act(async () => give());
+}
+
+it("sends nothing when the page is left before there is a token", async () => {
+  const giveToken = slowToken();
+  const leave = show("made-up-key");
+  submit();
+  await waitFor(() => expect(mocks.recaptchaToken).toHaveBeenCalled());
+  leave();
+  await giveToken();
+  expect(mocks.action).not.toHaveBeenCalled();
+});
+
+it("sends nothing when another document is on its way", async () => {
+  const giveToken = slowToken();
+  show("made-up-key");
+  submit();
+  await waitFor(() => expect(mocks.recaptchaToken).toHaveBeenCalled());
+  // A click on a link to sign-in. The page is there until the next one is.
+  fireEvent(window, new Event("beforeunload"));
+  await giveToken();
+  expect(mocks.action).not.toHaveBeenCalled();
+
+  // The other document never came: the form can be sent again.
+  submit();
+  await screen.findByText("Refused");
+  expect(mocks.action).toHaveBeenCalledTimes(1);
+});
+
+it("forgets what was typed when the browser puts the document away", async () => {
+  show(undefined);
+  submit();
+  await screen.findByText("Refused");
+  fireEvent(window, new Event("pagehide"));
+  expect(screen.getByLabelText<HTMLInputElement>("Password").value).toBe("");
+  expect(screen.queryByText("Refused")).toBeNull();
 });
 
 it("sends once when it is submitted twice at once", async () => {

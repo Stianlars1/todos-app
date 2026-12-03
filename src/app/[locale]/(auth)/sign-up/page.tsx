@@ -69,6 +69,10 @@ export default async function SignUpPage() {
               title: shared("alerts.unavailable.title"),
               description: shared("alerts.unavailable.description"),
             },
+            outdated: {
+              title: shared("alerts.outdated.title"),
+              description: shared("alerts.outdated.description"),
+            },
           },
         }}
       />

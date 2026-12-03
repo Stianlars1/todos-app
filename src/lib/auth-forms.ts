@@ -83,13 +83,20 @@ export type AuthAlert =
   /** The reCAPTCHA check did not pass, or never ran. */
   | { kind: "robot" }
   /** The fault is ours: no answer, a wrong answer or a missing setting. */
-  | { kind: "unavailable" };
+  | { kind: "unavailable" }
+  /** The app was deployed after the page was loaded. The action never ran. */
+  | { kind: "outdated" };
 
 /**
- * What an action answers when nobody was signed in. It is sent to the browser,
- * so it never holds a password or a token.
+ * What an action answers. It is sent to the browser, so it never holds a
+ * password or a token.
  */
 export type AuthFormState<Field extends string> = {
+  /**
+   * The visitor is signed in, and this is the page to load: a path in this app.
+   * Only for a form that says it is sent by a script (`scriptField`).
+   */
+  goTo?: string;
   alert?: AuthAlert;
   fieldErrors?: Partial<Record<Field, FieldErrorCode>>;
   /** What was typed, for a page that is loaded anew (without JavaScript). */
@@ -112,6 +119,12 @@ export function fieldErrorsOf<Field extends string>(
   }
   return errors;
 }
+
+/**
+ * In a form that is sent by a script and not by the browser itself. The answer
+ * to a success is then `goTo`, and otherwise a redirect.
+ */
+export const scriptField = "fromScript";
 
 // Both sides of the reCAPTCHA check on sign-up must agree on these.
 export const recaptchaAction = "signup";

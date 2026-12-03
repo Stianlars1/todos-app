@@ -81,6 +81,10 @@
       "unavailable": {
         "title": "Noe er galt hos oss.",
         "description": "Det er ikke på grunn av det du skrev. Prøv igjen senere."
+      },
+      "outdated": {
+        "title": "TaskBuddy er oppdatert.",
+        "description": "Last siden på nytt og prøv igjen."
       }
     },
     "board": {
