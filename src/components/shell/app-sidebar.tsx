@@ -96,7 +96,7 @@ function UserSkeleton() {
  * stays and the page can say what is wrong (error.tsx). A user the API does
  * not know is sent to sign-in by `getCurrentUser`, here as everywhere.
  */
-async function SidebarUser({ texts }: { texts: UserMenuTexts }) {
+export async function SidebarUser({ texts }: { texts: UserMenuTexts }) {
   let user: Identity | null = null;
   try {
     const { firstName, lastName, email } = await getCurrentUser();
@@ -108,6 +108,10 @@ async function SidebarUser({ texts }: { texts: UserMenuTexts }) {
   } catch (error) {
     unstable_rethrow(error);
     if (!isApiError(error)) throw error;
+    // The page may ask for no user itself, like the 404: then only this line says
+    // that something is wrong. The message names the kind and the status. The
+    // error is left out, since its cause names the API's address.
+    console.error(`The sidebar is shown without the user. ${error.message}`);
   }
   return <UserMenu user={user} texts={texts} />;
 }
