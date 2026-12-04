@@ -35,12 +35,7 @@ export default function PageError({ retry }: { retry: () => void }) {
       >
         {pending ? t("retrying") : t("retry")}
       </Button>
-      <SignOutForm
-        texts={{
-          signOut: logout("title"),
-          signingOut: logout("loadingTitle"),
-        }}
-      />
+      <SignOutForm label={logout("title")} />
     </main>
   );
 }

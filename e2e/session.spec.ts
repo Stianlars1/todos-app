@@ -585,6 +585,36 @@ test.describe("signing out", () => {
     expect(await textOf(page)).not.toContain("Nordmann");
   });
 
+  // The page stays then, and nothing in it says that the post was given up: the
+  // button has to be as good as it was.
+  test("can be asked for again in the same page when the browser gave the post up", async ({
+    page,
+    context,
+    request,
+  }) => {
+    await signIn(page, await existingAccount(request));
+    await expect(signedInAs(page)).toBeVisible();
+    const before = await sessionCookies(context);
+    const letGo = await holdSignOut(page);
+    const givenUp = page.waitForEvent("requestfailed", isSignOut);
+    // The page does both itself: Playwright waits while a document is on its way.
+    // The stop is what the browser's own button does. Were it ever too early,
+    // there would be no post to give up, and the test would say so.
+    await signOutButton(page).evaluate((button) => {
+      setTimeout(() => (button as HTMLElement).click());
+      setTimeout(() => window.stop(), 300);
+    });
+    await givenUp;
+    letGo();
+    await expect(page).toHaveURL("/en");
+    expect(await sessionCookies(context)).toEqual(before);
+
+    await signOutButton(page).click();
+    await expect(page).toHaveURL("/en/sign-in");
+    await expect(signInHeading(page)).toBeVisible();
+    expect(await sessionCookies(context)).toEqual({});
+  });
+
   // The browser shows a post that failed, as it does for any page. The session
   // is as it was, and back on the page the user can try again.
   for (const [fault, answer, shown] of [

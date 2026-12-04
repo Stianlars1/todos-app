@@ -102,8 +102,8 @@ The gate is not the only lock: it takes an access cookie at its word.
 - A server action is let through whatever the gate finds. When the API rejected the refresh token, the gate hides the
   session from that one request, so `getCurrentUser("en")` goes to sign-in there too. The browser still has its cookies
   then: Next gets the sign-in page for the action's answer by itself, and nothing the gate decides there reaches the
-  browser. They are deleted when the browser itself next asks for an auth page. On sign-in the link to sign-up does
-  that at once, since Next fetches it ahead. Until then every action costs one refused call to the API.
+  browser. They are deleted when the browser itself next asks for an auth page. Until then every action costs one
+  refused call to the API.
 - When the API is away, it throws, and `src/app/[locale]/error.tsx` shows an error with a button to try again and
   one to sign out. The session is kept until the user does.
 
@@ -129,7 +129,8 @@ cookies and answers 303 to sign-in in the same language. With and without JavaSc
   for it, so letting everyone through would be a way past the gate.
 - `SignOutForm` in `src/components/session` is the button: a plain form, which works before the page has its scripts.
   `useSignOut()` is for what is not a form, like an item in a menu: `signOut()` posts a form of its own, so it does not
-  matter that the menu is gone a moment later. Both let one post through. When the post fails, the browser says so.
+  matter that the menu is gone a moment later. When the post fails, the browser says so. When the browser gives the
+  post up (the stop button), the page stays and is not told, so neither remembers that a post is on its way.
 - A browser that brings the old document back on Back, from its own memory, gets it hidden and loaded again.
 
 ### Known limits

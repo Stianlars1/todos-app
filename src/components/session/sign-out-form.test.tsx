@@ -36,7 +36,6 @@ const inNorwegian = (children: ReactNode) => (
   </NextIntlClientProvider>
 );
 
-const texts = { signOut: "Out", signingOut: "Going" };
 const theForm = () => screen.getByRole("button").closest("form")!;
 /** False when the form held the post back. */
 const submit = () => fireEvent.submit(theForm());
@@ -46,16 +45,16 @@ const comesBack = (persisted: boolean) =>
 
 /** Something that is no form, like an item in a menu. */
 function MenuItem() {
-  const { signOut, pending } = useSignOut();
+  const { signOut } = useSignOut();
   return (
     <button type="button" onClick={signOut}>
-      {pending ? "Going" : "Out"}
+      Out
     </button>
   );
 }
 
 it("is a form the browser can post without any script", () => {
-  const html = renderToStaticMarkup(inNorwegian(<SignOutForm texts={texts} />));
+  const html = renderToStaticMarkup(inNorwegian(<SignOutForm label="Out" />));
   document.body.innerHTML = html;
   const form = document.querySelector("form")!;
   expect(form.getAttribute("method")).toBe("post");
@@ -68,13 +67,12 @@ it("is a form the browser can post without any script", () => {
   expect(button?.textContent).toBe("Out");
 });
 
-it("lets the browser post it once, however often it is submitted", () => {
-  render(inNorwegian(<SignOutForm texts={texts} />));
-  expect(screen.getByRole("button").textContent).toBe("Out");
+// The browser can give a post up and keep the page, which is not told.
+it("lets the browser post it every time it is submitted", () => {
+  render(inNorwegian(<SignOutForm label="Out" />));
   expect(submit()).toBe(true);
-  expect(screen.getByRole("button").textContent).toBe("Going");
-  expect(submit()).toBe(false);
-  expect(submit()).toBe(false);
+  expect(submit()).toBe(true);
+  expect(screen.getByRole("button", { name: "Out" })).toBeTruthy();
   // The form posts itself: no other form is made for it.
   expect(posted).not.toHaveBeenCalled();
   expect(document.forms).toHaveLength(1);
@@ -91,16 +89,13 @@ it("posts a form of its own from something that is no form", () => {
   expect(form.getAttribute("action")).toBe("/nb/sign-out");
   expect(form.elements).toHaveLength(0);
   expect(form.parentElement).toBe(document.body);
-  expect(screen.getByRole("button").textContent).toBe("Going");
 });
 
-it("posts once, however often it is asked", () => {
+it("posts again when it is asked again", () => {
   render(inNorwegian(<MenuItem />));
   fireEvent.click(screen.getByRole("button"));
   fireEvent.click(screen.getByRole("button"));
-  fireEvent.click(screen.getByRole("button"));
-  expect(posted).toHaveBeenCalledTimes(1);
-  expect(document.forms).toHaveLength(1);
+  expect(posted).toHaveBeenCalledTimes(2);
 });
 
 it("has posted before its caller is gone, like a menu that closes", () => {
@@ -114,7 +109,8 @@ it("has posted before its caller is gone, like a menu that closes", () => {
 // The window is the same for every test here, and the guard stays on it: what
 // this cannot show is that there is none before anyone signed out.
 it("hides and reloads a document the browser kept for its back button", () => {
-  render(inNorwegian(<SignOutForm texts={texts} />));
+  render(inNorwegian(<SignOutForm label="Out" />));
+  submit();
   submit();
   // The first load can end after the click.
   comesBack(false);

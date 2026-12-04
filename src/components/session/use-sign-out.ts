@@ -1,7 +1,6 @@
 "use client";
 
 import { useLocale } from "next-intl";
-import { useRef, useState } from "react";
 
 import { getPathname } from "@/i18n/navigation";
 import { signOutPath } from "@/lib/sign-out-path";
@@ -12,6 +11,11 @@ import { signOutPath } from "@/lib/sign-out-path";
 // sign-in inside this document, where the user's data stays, hidden, until
 // another document arrives. The answer to a form the browser sent is a new
 // document, always. When the post fails, the browser says so itself.
+//
+// Nothing here remembers that a post is on its way. The browser can give it up
+// (the stop button, or Back) and keep the page without telling it, and a button
+// that waits for that post is dead. A second post does no harm: it deletes the
+// same cookies.
 
 /**
  * A browser may keep a whole document for its back button, though Next asks it not
@@ -24,25 +28,14 @@ function reloadKeptDocument({ persisted }: PageTransitionEvent) {
 }
 
 /**
- * What a form that signs out needs: where to post, and `start`, which says
- * whether this post may go. Only the first one may: the document is on its way
- * out from then on, and stays `pending` until it is gone.
+ * What a form that signs out needs: where to post, and `leave`, to call when it
+ * is sent.
  */
 export function useSignOutPost() {
   const action = getPathname({ href: signOutPath, locale: useLocale() });
-  const [pending, setPending] = useState(false);
-  // `pending` is only new after a render: a second click can come before it.
-  const started = useRef(false);
-
-  function start(): boolean {
-    if (started.current) return false;
-    started.current = true;
-    setPending(true);
-    window.addEventListener("pageshow", reloadKeptDocument);
-    return true;
-  }
-
-  return { action, pending, start };
+  // The same function each time, so it is there once however often this is called.
+  const leave = () => window.addEventListener("pageshow", reloadKeptDocument);
+  return { action, leave };
 }
 
 /**
@@ -52,10 +45,10 @@ export function useSignOutPost() {
  * a menu that closes.
  */
 export function useSignOut() {
-  const { action, pending, start } = useSignOutPost();
+  const { action, leave } = useSignOutPost();
 
   function signOut(): void {
-    if (!start()) return;
+    leave();
     const form = document.createElement("form");
     form.method = "post";
     form.action = action;
@@ -65,5 +58,5 @@ export function useSignOut() {
     form.submit();
   }
 
-  return { signOut, pending };
+  return { signOut };
 }
