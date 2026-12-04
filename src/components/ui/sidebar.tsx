@@ -577,6 +577,13 @@ function SidebarMenuButton({
 } & VariantProps<typeof sidebarMenuButtonVariants>) {
   const Comp = asChild ? Slot.Root : "button"
   const { isMobile, state } = useSidebar()
+  // By hand: the tooltip says the name that a collapsed sidebar has no room for,
+  // and is never open otherwise. The CLI's version opened it always and hid it,
+  // where it still took the Escape meant for the sheet, and described the button
+  // with its own name.
+  const hasTooltip = state === "collapsed" && !isMobile
+  const [tooltipOpen, setTooltipOpen] = React.useState(false)
+  if (tooltipOpen && !hasTooltip) setTooltipOpen(false)
 
   const button = (
     <Comp
@@ -600,14 +607,12 @@ function SidebarMenuButton({
   }
 
   return (
-    <Tooltip>
+    <Tooltip
+      open={tooltipOpen}
+      onOpenChange={(open) => setTooltipOpen(open && hasTooltip)}
+    >
       <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent
-        side="right"
-        align="center"
-        hidden={state !== "collapsed" || isMobile}
-        {...tooltip}
-      />
+      <TooltipContent side="right" align="center" {...tooltip} />
     </Tooltip>
   )
 }

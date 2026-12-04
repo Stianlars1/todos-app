@@ -64,6 +64,16 @@ async function openSheet(page: Page): Promise<Locator> {
   return sheet(page);
 }
 
+/** Moves the focus with the keyboard until it is there. */
+async function tabTo(page: Page, target: Locator, key = "Tab") {
+  const there = () =>
+    target.evaluate((element) => element === document.activeElement);
+  for (let press = 0; press < 6 && !(await there()); press += 1) {
+    await page.keyboard.press(key);
+  }
+  await expect(target).toBeFocused();
+}
+
 test.describe("the shell", () => {
   test("names the user in the menu at the foot of the sidebar", async ({
     page,
@@ -276,6 +286,33 @@ test.describe("the shell", () => {
     expect(await contentLefts()).toEqual([expandedWidth]);
   });
 
+  // Expanded, the link says its name itself, and a tooltip would say it twice.
+  test("names a page in a tooltip only when the sidebar is collapsed", async ({
+    page,
+    request,
+  }) => {
+    const tooltip = page.locator("[data-slot=tooltip-content]");
+    await signIn(page, await existingAccount(request));
+    // The menu opens when the page has hydrated.
+    await openUserMenu(page);
+    await page.keyboard.press("Escape");
+    await expect(userMenuButton(page)).toBeFocused();
+    await tabTo(page, overview(page), "Shift+Tab");
+    await expect(overview(page)).not.toHaveAttribute("aria-describedby");
+    await expect(tooltip).toHaveCount(0);
+    await overview(page).hover();
+    await expect(tooltip).toHaveCount(0);
+
+    await setExpanded(page, false);
+    await tabTo(page, overview(page), "Shift+Tab");
+    await expect(tooltip).toBeVisible();
+    await expect(overview(page)).toHaveAttribute("aria-describedby");
+    // Expanded again with the focus where it is, the tooltip goes.
+    await page.keyboard.press("Control+b");
+    await expect(tooltip).toHaveCount(0);
+    await expect(overview(page)).toBeFocused();
+  });
+
   for (const colorScheme of ["light", "dark"] as const) {
     test(`logs no errors in the ${colorScheme} theme`, async ({
       page,
@@ -380,6 +417,22 @@ test.describe("the shell at 375 px", () => {
     await openSheet(page);
     await overview(page).click();
     await expect(dialog).toBeHidden();
+  });
+
+  test("one Escape closes the sheet, wherever the focus is in it", async ({
+    page,
+    request,
+  }) => {
+    await signIn(page, await existingAccount(request));
+    await expect(signedIn(page)).toBeVisible();
+    const brand = page.getByRole("link", { name: "TaskBuddy" });
+    for (const stop of [brand, overview(page), userMenuButton(page)]) {
+      const dialog = await openSheet(page);
+      await tabTo(page, stop);
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(toggle(page)).toBeFocused();
+    }
   });
 
   test("signs out from the sheet", async ({ page, context, request }) => {
