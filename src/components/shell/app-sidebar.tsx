@@ -74,10 +74,10 @@ export async function AppSidebar() {
   );
 }
 
-/** As large as the button it waits for, so that nothing moves. */
+/** As large as the button it waits for, collapsed or not: nothing moves. */
 function UserSkeleton() {
   return (
-    <div className="flex h-12 items-center gap-2 p-2 group-data-[collapsible=icon]:p-0">
+    <div className="flex h-12 items-center gap-2 p-2 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:p-0">
       <Skeleton className="size-8 shrink-0 rounded-full" />
       <div className="grid flex-1 gap-1.5 group-data-[collapsible=icon]:hidden">
         <Skeleton className="h-3.5 w-24" />

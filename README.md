@@ -157,7 +157,7 @@ after it (`e2e/support/stub-api.mts`). It keeps its accounts in memory and has t
 - The first word of an e-mail address can make the stand-in fail: `newAccount("unreachable")`, `"broken"`,
   `"explained"` or `"slow"`.
 - `inStub(request, account, { away: true })` makes it stop answering for one account that is signed in, and tells how
-  many times the session was refreshed.
+  many times the session was refreshed. With `{ late: 300 }` it takes that many milliseconds to tell who the user is.
 - To check the stand-in against what the app expects of the real API, start it and run the integration test on it:
   `node e2e/support/stub-api.mts 3211`, then `API_BASE_URL=http://127.0.0.1:3211 npm run test:integration`.
 

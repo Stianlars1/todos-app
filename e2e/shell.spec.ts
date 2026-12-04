@@ -286,6 +286,55 @@ test.describe("the shell", () => {
     expect(await contentLefts()).toEqual([expandedWidth]);
   });
 
+  for (const expanded of [true, false]) {
+    test(`the user comes exactly where its skeleton was, ${expanded ? "expanded" : "collapsed"}`, async ({
+      page,
+      request,
+    }) => {
+      const account = await existingAccount(request);
+      await signIn(page, account);
+      await setExpanded(page, expanded);
+      // Late enough to see the skeleton.
+      await inStub(request, account, { late: 300 });
+
+      // From the first frame of the next document: every place the skeleton and
+      // the button have, and the round picture in them.
+      await page.addInitScript(() => {
+        const seen = { skeleton: new Set<string>(), user: new Set<string>() };
+        Object.assign(window, { userPlaces: seen });
+        const placeOf = (element: Element) => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          return `${width} x ${height} at ${x}, ${y}`;
+        };
+        const look = () => {
+          const user = "[data-slot=sidebar-footer] [data-slot=avatar]";
+          const skeleton = "[data-slot=sidebar-footer] [data-slot=skeleton]";
+          const picture = document.querySelector(`${user}, ${skeleton}`);
+          if (picture) {
+            seen[picture.matches(user) ? "user" : "skeleton"].add(
+              `${placeOf(picture)}, in ${placeOf(picture.parentElement!)}`,
+            );
+          }
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      await page.reload();
+      // The menu opens when the page has hydrated, and then React has the state.
+      await openUserMenu(page);
+      const places = await page.evaluate(() => {
+        const { skeleton, user } = (
+          window as unknown as {
+            userPlaces: Record<"skeleton" | "user", Set<string>>;
+          }
+        ).userPlaces;
+        return { skeleton: [...skeleton], user: [...user] };
+      });
+      expect(places.skeleton).toHaveLength(1);
+      expect(places.user).toEqual(places.skeleton);
+    });
+  }
+
   // Expanded, the link says its name itself, and a tooltip would say it twice.
   test("names a page in a tooltip only when the sidebar is collapsed", async ({
     page,

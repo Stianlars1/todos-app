@@ -44,11 +44,12 @@ export async function existingAccount(
 /**
  * Asks the stub API how many times the account's session was refreshed. With
  * `away` it stops, or starts again, to answer whoever has the account's tokens.
+ * With `late` it takes that many milliseconds to tell who the user is.
  */
 export async function inStub(
   request: APIRequestContext,
   { email }: Pick<TestAccount, "email">,
-  change: { away?: boolean } = {},
+  change: { away?: boolean; late?: number } = {},
 ): Promise<{ refreshes: number }> {
   const response = await request.post(`${stubURL}/stub/account`, {
     data: { email, ...change },
