@@ -66,11 +66,11 @@ async function openSheet(page: Page): Promise<Locator> {
 }
 
 /** Moves the focus with the keyboard until it is there. */
-async function tabTo(page: Page, target: Locator, key = "Tab") {
+async function tabTo(page: Page, target: Locator, stroke = "Tab") {
   const there = () =>
     target.evaluate((element) => element === document.activeElement);
   for (let press = 0; press < 6 && !(await there()); press += 1) {
-    await page.keyboard.press(key);
+    await page.keyboard.press(stroke);
   }
   await expect(target).toBeFocused();
 }
