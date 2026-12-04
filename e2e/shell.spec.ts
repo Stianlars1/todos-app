@@ -76,6 +76,23 @@ async function tabTo(page: Page, target: Locator, stroke = "Tab") {
 }
 
 test.describe("the shell", () => {
+  test("says the address once for a user without a name", async ({
+    page,
+    request,
+  }) => {
+    const account = await existingAccount(request, {
+      ...newAccount(),
+      firstName: " ",
+      lastName: " ",
+    });
+    await signIn(page, account);
+    await expect(userMenuButton(page)).toHaveAccessibleName(
+      `Account: ${account.email}`,
+    );
+    const menu = await openUserMenu(page);
+    await expect(menu.getByText(account.email)).toHaveCount(1);
+  });
+
   test("names the user in the menu at the foot of the sidebar", async ({
     page,
     request,

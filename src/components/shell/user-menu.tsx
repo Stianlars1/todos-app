@@ -51,6 +51,9 @@ export function UserMenu({
   const { signOut } = useSignOut();
   const { isMobile } = useSidebar();
 
+  // A user without a name is called by the address, which is enough to say once.
+  const address = user && user.email !== user.name ? user.email : null;
+
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -72,9 +75,9 @@ export function UserMenu({
                 <span className="truncate font-medium">
                   {user ? user.name : texts.account}
                 </span>
-                {user && (
+                {address && (
                   <span className="truncate text-xs text-muted-foreground">
-                    {user.email}
+                    {address}
                   </span>
                 )}
               </span>
@@ -92,7 +95,7 @@ export function UserMenu({
                   <span className="truncate text-sm font-medium text-popover-foreground">
                     {user.name}
                   </span>
-                  <span className="truncate">{user.email}</span>
+                  {address && <span className="truncate">{address}</span>}
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
               </>
