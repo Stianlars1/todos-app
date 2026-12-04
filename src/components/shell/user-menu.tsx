@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/sidebar";
 
 export type UserMenuTexts = {
-  /** Names the button, with the user's name after it. */
+  /** Names the button, with the user's name and address after it. */
   account: string;
   language: string;
   signOut: string;
@@ -58,10 +58,6 @@ export function UserMenu({
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
-              // The texts are cut off, or hidden when the sidebar is collapsed.
-              aria-label={
-                user ? `${texts.account}: ${user.name}` : texts.account
-              }
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
               <Avatar aria-hidden="true">
@@ -69,6 +65,9 @@ export function UserMenu({
                   {user?.initials || <CircleUser />}
                 </AvatarFallback>
               </Avatar>
+              {/* Its name is the text in it, also what is cut off, or has no
+                  room in a collapsed sidebar. This goes first. */}
+              {user && <span className="sr-only">{texts.account}: </span>}
               <span className="grid min-w-0 flex-1 leading-tight">
                 <span className="truncate font-medium">
                   {user ? user.name : texts.account}

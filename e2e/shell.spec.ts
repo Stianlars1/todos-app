@@ -83,10 +83,10 @@ test.describe("the shell", () => {
     const account = await existingAccount(request);
     await signIn(page, account);
     await expect(userMenuButton(page)).toHaveAccessibleName(
-      "Account: Kari Nordmann",
+      `Account: Kari Nordmann ${account.email}`,
     );
     await expect(userMenuButton(page)).toHaveText(
-      `KNKari Nordmann${account.email}`,
+      `KNAccount: Kari Nordmann${account.email}`,
     );
 
     const menu = await openUserMenu(page);
@@ -94,6 +94,14 @@ test.describe("the shell", () => {
       menu.getByText("Kari Nordmann", { exact: true }),
     ).toBeVisible();
     await expect(menu.getByText(account.email, { exact: true })).toBeVisible();
+
+    // Also when there is only room for the initials, and in Norwegian.
+    await page.keyboard.press("Escape");
+    await setExpanded(page, false);
+    await page.goto("/nb");
+    await expect(userMenuButton(page)).toHaveAccessibleName(
+      `Konto: Kari Nordmann ${account.email}`,
+    );
   });
 
   test("shows initials, and never loads the picture the API has an address for", async ({
@@ -139,7 +147,8 @@ test.describe("the shell", () => {
     page,
     request,
   }) => {
-    await signIn(page, await existingAccount(request));
+    const account = await existingAccount(request);
+    await signIn(page, account);
     await expect(page.getByRole("banner")).toBeVisible();
     await expect(main(page).getByRole("heading", { level: 1 })).toBeVisible();
     await expect(overview(page)).toHaveAttribute("aria-current", "page");
@@ -151,7 +160,7 @@ test.describe("the shell", () => {
     await expect(overview(page)).toBeVisible();
     await expect(overview(page)).not.toHaveAttribute("aria-current");
     await expect(userMenuButton(page)).toHaveAccessibleName(
-      "Account: Kari Nordmann",
+      `Account: Kari Nordmann ${account.email}`,
     );
   });
 
@@ -461,7 +470,7 @@ test.describe("the shell", () => {
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(signedIn(page)).toBeVisible();
     await expect(userMenuButton(page)).toHaveAccessibleName(
-      "Account: Kari Nordmann",
+      `Account: Kari Nordmann ${account.email}`,
     );
 
     await inStub(request, account, { away: true });

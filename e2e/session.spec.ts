@@ -557,7 +557,7 @@ test.describe("signing out", () => {
       };
       const userMenu = () =>
         [...document.querySelectorAll("button")].find((one) =>
-          one.ariaLabel?.startsWith("Account"),
+          one.textContent.includes("Account"),
         );
       const line = (role: string, name: string) =>
         [
