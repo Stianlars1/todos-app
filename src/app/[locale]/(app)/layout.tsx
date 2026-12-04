@@ -38,12 +38,7 @@ export default async function AppLayout({
                 is the way out; with them neither the browser nor React makes
                 anything of what is in here. */}
             <noscript>
-              <SignOutForm
-                texts={{
-                  signOut: logout("title"),
-                  signingOut: logout("loadingTitle"),
-                }}
-              />
+              <SignOutForm label={logout("title")} />
             </noscript>
           </header>
           <main

@@ -10,7 +10,7 @@ import {
 
 import { existingAccount, inStub, newAccount, signIn } from "./support/account";
 import { port } from "./support/addresses";
-import { signOutItem } from "./support/shell";
+import { signOutItem, userMenuButton } from "./support/shell";
 
 const accessCookie = "__Host-tb_access";
 const refreshCookie = "__Host-tb_refresh";
@@ -600,6 +600,54 @@ test.describe("signing out", () => {
     await expect(signInHeading(page)).toBeVisible();
     expect(await sessionCookies(context)).toEqual({});
     expect(await textOf(page)).not.toContain("Nordmann");
+  });
+
+  // The page stays then, and nothing in it says that the post was given up: the
+  // line in the menu has to be as good as it was.
+  test("can be asked for again in the same page when the browser gave the post up", async ({
+    page,
+    context,
+    request,
+  }) => {
+    await signIn(page, await existingAccount(request));
+    await expect(signedInAs(page)).toBeVisible();
+    const before = await sessionCookies(context);
+    const letGo = await holdSignOut(page);
+    const givenUp = page.waitForEvent("requestfailed", isSignOut);
+    // The page does it all itself: Playwright waits while a document is on its way.
+    // The stop is what the browser's own button does. Were it ever too early,
+    // there would be no post to give up, and the test would say so.
+    await userMenuButton(page).evaluate((button) => {
+      const look = () => {
+        const logout = [
+          ...document.querySelectorAll<HTMLElement>(
+            "[role=menu][data-state=open] [role=menuitem]",
+          ),
+        ].find((item) => item.textContent === "Logout");
+        if (logout) {
+          logout.click();
+          setTimeout(() => window.stop(), 300);
+          return;
+        }
+        if (!document.querySelector("[role=menu]")) {
+          // The menu opens when the pointer goes down, not on a click.
+          button.dispatchEvent(
+            new PointerEvent("pointerdown", { bubbles: true }),
+          );
+        }
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await givenUp;
+    letGo();
+    await expect(page).toHaveURL("/en");
+    expect(await sessionCookies(context)).toEqual(before);
+
+    await (await signOutItem(page)).click();
+    await expect(page).toHaveURL("/en/sign-in");
+    await expect(signInHeading(page)).toBeVisible();
+    expect(await sessionCookies(context)).toEqual({});
   });
 
   // The browser shows a post that failed, as it does for any page. The session

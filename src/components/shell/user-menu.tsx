@@ -48,7 +48,7 @@ export function UserMenu({
   texts: UserMenuTexts;
 }) {
   // Posts a form of its own, so it does not matter that this menu closes.
-  const { signOut, pending } = useSignOut();
+  const { signOut } = useSignOut();
   const { isMobile } = useSidebar();
 
   return (
@@ -62,7 +62,6 @@ export function UserMenu({
               aria-label={
                 user ? `${texts.account}: ${user.name}` : texts.account
               }
-              aria-busy={pending || undefined}
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
               <Avatar aria-hidden="true">

@@ -19,12 +19,7 @@ export default function PageError({ retry }: { retry: () => void }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
       <PageErrorContent retry={retry}>
-        <SignOutForm
-          texts={{
-            signOut: logout("title"),
-            signingOut: logout("loadingTitle"),
-          }}
-        />
+        <SignOutForm label={logout("title")} />
       </PageErrorContent>
     </div>
   );
