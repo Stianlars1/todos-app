@@ -186,7 +186,8 @@ content, not a `<main>` of its own. The 404 and `(app)/error.tsx` show inside th
   read what only the browser knows in the first render, or when the user does something.
 - `src/components/ui/sidebar.tsx` comes from the shadcn CLI and is changed by hand where a comment says `By hand`:
   no cookie, the sheet and the desktop sidebar are both rendered and CSS picks one, the sheet's name is a prop, the
-  focus goes back to what opened the sheet, and a tooltip opens only beside a collapsed sidebar. Carry these over when the file is added again.
+  focus goes back to what had it before the sheet or else to the button that opens it, and a tooltip opens only beside a
+  collapsed sidebar. Carry these over when the file is added again.
 - The user at the foot of the sidebar is read behind a `<Suspense>`. The address of a picture that the API gives is
   not used: initials stand in for it.
 - Signing out is a line in the user menu, which calls `useSignOut()`. Without scripts the menu does not open, so the

@@ -435,6 +435,29 @@ test.describe("the shell at 375 px", () => {
     }
   });
 
+  // Safari gives a button no focus when it is clicked. A click from a script
+  // gives it none anywhere.
+  test("the focus goes to the button also when it did not have it before the sheet", async ({
+    page,
+    request,
+  }) => {
+    await signIn(page, await existingAccount(request));
+    await expect(signedIn(page)).toBeVisible();
+    await expect(page.locator(":focus")).toHaveCount(0);
+    // A click that lands before the page has hydrated opens nothing: try again.
+    await expect(async () => {
+      if ((await sheet(page).count()) === 0) {
+        await toggle(page).evaluate((button) =>
+          (button as HTMLElement).click(),
+        );
+      }
+      await expect(sheet(page)).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    await page.keyboard.press("Escape");
+    await expect(sheet(page)).toBeHidden();
+    await expect(toggle(page)).toBeFocused();
+  });
+
   test("signs out from the sheet", async ({ page, context, request }) => {
     await signIn(page, await existingAccount(request));
     await expect(signedIn(page)).toBeVisible();

@@ -86,9 +86,10 @@ export function SidebarStateScript() {
  * same button means something else.
  */
 export function SidebarToggle({ label }: { label: string }) {
-  const { toggleSidebar } = useSidebar();
+  const { toggleSidebar, toggleRef } = useSidebar();
   return (
     <Button
+      ref={toggleRef}
       variant="ghost"
       size="icon"
       aria-label={label}

@@ -38,6 +38,8 @@ type SidebarContextProps = {
   setOpenMobile: (open: boolean) => void
   isMobile: boolean
   toggleSidebar: () => void
+  // By hand: the button that calls `toggleSidebar`, see `opener` in Sidebar.
+  toggleRef: React.RefObject<HTMLButtonElement | null>
 }
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null)
@@ -73,6 +75,7 @@ function SidebarProvider({
   // means "inside the sheet" (see Sidebar).
   const isMobile = false
   const [openMobile, setOpenMobile] = React.useState(false)
+  const toggleRef = React.useRef<HTMLButtonElement>(null)
   React.useEffect(() => {
     // A sheet left open would cover a window that has grown wide.
     const media = window.matchMedia(SIDEBAR_MOBILE_QUERY)
@@ -138,6 +141,7 @@ function SidebarProvider({
       openMobile,
       setOpenMobile,
       toggleSidebar,
+      toggleRef,
     }),
     [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar]
   )
@@ -184,9 +188,10 @@ function Sidebar({
   mobileDescription?: string
 }) {
   const context = useSidebar()
-  const { state, openMobile, setOpenMobile } = context
+  const { state, openMobile, setOpenMobile, toggleRef } = context
   // By hand: the sheet has no trigger of its own, so Radix has nowhere to
-  // return the focus to when it closes. This keeps what had it.
+  // return the focus to when it closes. This keeps what had it. When nothing
+  // had, the focus goes to the toggle: Safari gives a button none on a click.
   const opener = React.useRef<Element | null>(null)
   const inSheet = React.useMemo(
     () => ({ ...context, isMobile: true }),
@@ -231,9 +236,14 @@ function Sidebar({
             opener.current = document.activeElement
           }}
           onCloseAutoFocus={(event) => {
-            if (opener.current instanceof HTMLElement) {
+            const had = opener.current
+            const target =
+              had instanceof HTMLElement && had !== document.body
+                ? had
+                : toggleRef.current
+            if (target) {
               event.preventDefault()
-              opener.current.focus()
+              target.focus()
             }
           }}
         >
