@@ -10,6 +10,7 @@ import {
 
 import { existingAccount, inStub, newAccount, signIn } from "./support/account";
 import { port } from "./support/addresses";
+import { signOutItem, userMenuButton } from "./support/shell";
 
 const accessCookie = "__Host-tb_access";
 const refreshCookie = "__Host-tb_refresh";
@@ -333,7 +334,7 @@ test.describe("signing out", () => {
     await expect(signedInAs(page)).toBeVisible();
     const name = await watchForName(page);
     await expect.poll(name.seen).toBe(true);
-    await signOutButton(page).click();
+    await (await signOutItem(page)).click();
     await expect(page).toHaveURL("/en/sign-in");
     await expect(signInHeading(page)).toBeVisible();
     expect(await sessionCookies(context)).toEqual({});
@@ -375,7 +376,7 @@ test.describe("signing out", () => {
         }
         await route.fallback();
       });
-      await signOutButton(page).click();
+      await (await signOutItem(page)).click();
       await expect(page).toHaveURL("/en/sign-in");
       await page.waitForFunction(() => !("oldDocument" in window));
       await expect(signInHeading(page)).toBeVisible();
@@ -399,7 +400,7 @@ test.describe("signing out", () => {
     await signIn(page, account);
     await expect(signedInAs(page)).toBeVisible();
     await expireAccess(context);
-    await signOutButton(page).click();
+    await (await signOutItem(page)).click();
     await expect(page).toHaveURL("/en/sign-in");
     await expect(signInHeading(page)).toBeVisible();
     // The proxy renews nothing on the way out, so no new pair can come back
@@ -439,7 +440,7 @@ test.describe("signing out", () => {
       await endSession(context);
       const [answer] = await Promise.all([
         page.waitForResponse((one) => isSignOut(one.request())),
-        signOutButton(page).click(),
+        signOutItem(page).then((item) => item.click()),
       ]);
       expect(answer.status()).toBe(303);
       await expect(page).toHaveURL("/en/sign-in");
@@ -505,7 +506,7 @@ test.describe("signing out", () => {
     await signIn(page, account);
     await expect(signedInAs(page)).toBeVisible();
     await inStub(request, account, { away: true });
-    await signOutButton(page).click();
+    await (await signOutItem(page)).click();
     await expect(page).toHaveURL("/en/sign-in");
     expect(await sessionCookies(context)).toEqual({});
   });
@@ -524,7 +525,7 @@ test.describe("signing out", () => {
     page.on("console", (message) => {
       if (message.type() === "error") faults.push(message.text());
     });
-    await signOutButton(page).dblclick();
+    await (await signOutItem(page)).dblclick();
     await expect(page).toHaveURL("/en/sign-in");
     await expect(signInHeading(page)).toBeVisible();
     // Also not in a page that is hidden.
@@ -548,7 +549,7 @@ test.describe("signing out", () => {
     const letGo = await holdSignOut(page);
     // While the browser waits for a document, Playwright neither clicks in the
     // page nor looks at it: it waits too. So the page does it all itself: signs
-    // out, picks Norsk in the language menu, and tells where it shows the name.
+    // out from the user menu, picks Norsk there, and tells where it shows the name.
     let tell: (path: string) => void = () => {};
     const shown = new Promise<string>((resolve) => (tell = resolve));
     await page.exposeFunction("showsNameInNorwegian", tell);
@@ -556,26 +557,42 @@ test.describe("signing out", () => {
       const { showsNameInNorwegian } = window as unknown as {
         showsNameInNorwegian: (path: string) => void;
       };
-      const button = (name: string) =>
-        [...document.querySelectorAll("button")].find(
-          (one) => (one.ariaLabel ?? one.textContent) === name,
+      const userMenu = () =>
+        [...document.querySelectorAll("button")].find((one) =>
+          one.textContent.includes("Account"),
         );
-      const look = () => {
-        const norsk = [...document.querySelectorAll("[role=menuitemradio]")]
+      const line = (role: string, name: string) =>
+        [
+          ...document.querySelectorAll(
+            `[role=menu][data-state=open] [role=${role}]`,
+          ),
+        ]
           .filter((item) => item instanceof HTMLElement)
-          .find((item) => item.textContent === "Norsk");
-        if (norsk) norsk.click();
+          .find((item) => item.textContent === name);
+      // One after the other: the menu closes when a line in it is chosen.
+      const lines: [role: string, name: string][] = [
+        ["menuitem", "Logout"],
+        ["menuitemradio", "Norsk"],
+      ];
+      const look = () => {
         // `innerText` has what is shown, and nothing that is hidden.
         if (document.body.innerText.includes("Logget inn som Kari Nordmann")) {
           return showsNameInNorwegian(location.pathname);
         }
+        const [next] = lines;
+        if (next && !document.querySelector("[role=menu]")) {
+          // The menu opens when the pointer goes down, not on a click.
+          userMenu()!.dispatchEvent(
+            new PointerEvent("pointerdown", { bubbles: true }),
+          );
+        }
+        const found = next && line(...next);
+        if (found) {
+          found.click();
+          lines.shift();
+        }
         requestAnimationFrame(look);
       };
-      button("Logout")!.click();
-      // The menu opens when the pointer goes down, not on a click.
-      button("Language")!.dispatchEvent(
-        new PointerEvent("pointerdown", { bubbles: true }),
-      );
       look();
     });
     expect(await shown).toBe("/nb");
@@ -588,7 +605,7 @@ test.describe("signing out", () => {
   });
 
   // The page stays then, and nothing in it says that the post was given up: the
-  // button has to be as good as it was.
+  // line in the menu has to be as good as it was.
   test("can be asked for again in the same page when the browser gave the post up", async ({
     page,
     context,
@@ -599,19 +616,37 @@ test.describe("signing out", () => {
     const before = await sessionCookies(context);
     const letGo = await holdSignOut(page);
     const givenUp = page.waitForEvent("requestfailed", isSignOut);
-    // The page does both itself: Playwright waits while a document is on its way.
+    // The page does it all itself: Playwright waits while a document is on its way.
     // The stop is what the browser's own button does. Were it ever too early,
     // there would be no post to give up, and the test would say so.
-    await signOutButton(page).evaluate((button) => {
-      setTimeout(() => (button as HTMLElement).click());
-      setTimeout(() => window.stop(), 300);
+    await userMenuButton(page).evaluate((button) => {
+      const look = () => {
+        const logout = [
+          ...document.querySelectorAll<HTMLElement>(
+            "[role=menu][data-state=open] [role=menuitem]",
+          ),
+        ].find((item) => item.textContent === "Logout");
+        if (logout) {
+          logout.click();
+          setTimeout(() => window.stop(), 300);
+          return;
+        }
+        if (!document.querySelector("[role=menu]")) {
+          // The menu opens when the pointer goes down, not on a click.
+          button.dispatchEvent(
+            new PointerEvent("pointerdown", { bubbles: true }),
+          );
+        }
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
     });
     await givenUp;
     letGo();
     await expect(page).toHaveURL("/en");
     expect(await sessionCookies(context)).toEqual(before);
 
-    await signOutButton(page).click();
+    await (await signOutItem(page)).click();
     await expect(page).toHaveURL("/en/sign-in");
     await expect(signInHeading(page)).toBeVisible();
     expect(await sessionCookies(context)).toEqual({});
@@ -642,13 +677,16 @@ test.describe("signing out", () => {
       await page.route("**", (route) =>
         isSignOut(route.request()) ? answer(route) : route.fallback(),
       );
-      await Promise.all([shown(page), signOutButton(page).click()]);
+      await Promise.all([
+        shown(page),
+        signOutItem(page).then((item) => item.click()),
+      ]);
       expect(await sessionCookies(context)).toEqual(before);
 
       await page.unrouteAll();
       await page.goto("/en");
       await expect(signedInAs(page)).toBeVisible();
-      await signOutButton(page).click();
+      await (await signOutItem(page)).click();
       await expect(page).toHaveURL("/en/sign-in");
       expect(await sessionCookies(context)).toEqual({});
     });
@@ -657,7 +695,7 @@ test.describe("signing out", () => {
   test("keeps the language", async ({ page, request }) => {
     await signIn(page, await existingAccount(request));
     await page.goto("/nb");
-    await page.getByRole("button", { name: "Logg ut", exact: true }).click();
+    await (await signOutItem(page, "Logg ut")).click();
     await expect(page).toHaveURL("/nb/sign-in");
   });
 

@@ -104,8 +104,8 @@ The gate is not the only lock: it takes an access cookie at its word.
   then: Next gets the sign-in page for the action's answer by itself, and nothing the gate decides there reaches the
   browser. They are deleted when the browser itself next asks for an auth page. Until then every action costs one
   refused call to the API.
-- When the API is away, it throws, and `src/app/[locale]/error.tsx` shows an error with a button to try again and
-  one to sign out. The session is kept until the user does.
+- When the API is away, it throws, and `src/app/[locale]/(app)/error.tsx` shows an error inside the shell, with a
+  button to try again and one to sign out. The session is kept until the user does.
 
 ### Signing out
 
@@ -127,7 +127,8 @@ cookies and answers 303 to sign-in in the same language. With and without JavaSc
   that deletes the old one. Whoever has a session cookie, good or not, is let through to the handler. Whoever has none
   is sent to sign-in by the gate: Next shows the proxy `/en/sign-out.rsc` as `/en/sign-out` and then renders a page
   for it, so letting everyone through would be a way past the gate.
-- `SignOutForm` in `src/components/session` is the button: a plain form, which works before the page has its scripts.
+- `SignOutForm` in `src/components/session` is the button: a plain form, which needs no script where it shows. In the
+  shell that is in the error page, and in the bar when JavaScript is off (see the limits below).
   `useSignOut()` is for what is not a form, like an item in a menu: `signOut()` posts a form of its own, so it does not
   matter that the menu is gone a moment later. When the post fails, the browser says so. When the browser gives the
   post up (the stop button), the page stays and is not told, so neither remembers that a post is on its way.
@@ -142,6 +143,13 @@ cookies and answers 303 to sign-in in the same language. With and without JavaSc
   another tab or ran out, followed by a move inside the app, or an action that found the session rejected. The page
   the user was on is then still in that document, hidden, with its data, until something loads a new one, as signing in
   does.
+- The button that signs out is in the user menu, which opens when the page has its scripts. While they are on their way,
+  or when the browser could not load them, a page in the shell has no way to sign out: JavaScript is on, so the button
+  for browsers without it does not show either.
+- The name in the sidebar can be another user's than the page's. The sidebar is read once, and stays while the user moves
+  between pages in the same tab. When someone signs out and another user signs in from a second tab, the first tab goes
+  on showing the old name and e-mail address beside the new user's pages, until it is loaded again or the language is
+  changed. Everything done there, signing out too, is done as the new user.
 - In a server action, an access token the API rejects together with a refresh token that is still good loses the
   session. `getCurrentUser` goes to sign-in, Next gets that page by itself with the browser's cookies, the gate renews
   the session there, and the new cookies never reach the browser. The old refresh token is spent. For 15 seconds the
@@ -157,7 +165,7 @@ after it (`e2e/support/stub-api.mts`). It keeps its accounts in memory and has t
 - The first word of an e-mail address can make the stand-in fail: `newAccount("unreachable")`, `"broken"`,
   `"explained"` or `"slow"`.
 - `inStub(request, account, { away: true })` makes it stop answering for one account that is signed in, and tells how
-  many times the session was refreshed.
+  many times the session was refreshed. With `{ late: 300 }` it takes that many milliseconds to tell who the user is.
 - To check the stand-in against what the app expects of the real API, start it and run the integration test on it:
   `node e2e/support/stub-api.mts 3211`, then `API_BASE_URL=http://127.0.0.1:3211 npm run test:integration`.
 
@@ -171,6 +179,29 @@ time.
 `npm run test:integration` runs `integration/` against a running `taskbuddy-api`, at `http://localhost:8080` or
 the local address in `API_BASE_URL`. It creates a throwaway account (`…@example.test`) and refuses any address
 that is not on this machine. It fails when the API is not running. It is not part of `npm test` or CI.
+
+## The shell of the signed-in pages
+
+`src/app/[locale]/(app)/layout.tsx` is the frame around every page behind sign-in: the sidebar (`src/components/shell`,
+a sheet below 768 px), a bar with the button that collapses it, and the page in `<main>`. A page in `(app)` renders its
+content, not a `<main>` of its own. The 404 and `(app)/error.tsx` show inside the frame.
+
+- Whether the sidebar is collapsed is kept in `localStorage` (`sidebar`), not in a cookie. The server always sends it
+  open; a script inside the sidebar sets the stored choice before anything is painted, and the browser's first render
+  starts from the same choice (`sidebar-state.tsx`).
+- Nothing in the frame changes state by itself right after hydration. Such a change reaches the parts of the page that
+  are still on their way from the server, and React then throws away their HTML and renders them again. Keep it so:
+  read what only the browser knows in the first render, or when the user does something.
+- `src/components/ui/sidebar.tsx` comes from the shadcn CLI and is changed by hand where a comment says `By hand`:
+  no cookie, the sheet and the desktop sidebar are both rendered and CSS picks one, the sheet's name is a prop, the
+  focus goes back to what had it before the sheet or else to the button that opens it, and a tooltip opens only beside a
+  collapsed sidebar. Carry these over when the file is added again.
+- The user at the foot of the sidebar is read behind a `<Suspense>`. The address of a picture that the API gives is
+  not used: initials stand in for it.
+- Signing out is a line in the user menu, which calls `useSignOut()`. The menu needs scripts, so the bar has a
+  `SignOutForm` in a `<noscript>`, which the browser shows only when JavaScript is off.
+- When the API does not say who the user is, the menu is shown without the name, and the server logs one line with the
+  kind of fault.
 
 ## Before changing framework code
 

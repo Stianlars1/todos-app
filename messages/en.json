@@ -17,8 +17,17 @@
     "home": "Go to the start page"
   },
   "Placeholder": {
+    "boards": "Your boards will show up here.",
     "building": "The new app is being built on this branch.",
     "signedInAs": "Signed in as {name}"
+  },
+  "Shell": {
+    "skipToContent": "Skip to content",
+    "navigation": "Pages",
+    "toggleSidebar": "Toggle sidebar",
+    "sidebarTitle": "Menu",
+    "sidebarDescription": "The pages and your account.",
+    "account": "Account"
   },
   "PageError": {
     "title": "Something is wrong on our side.",

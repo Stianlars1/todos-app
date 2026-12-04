@@ -27,6 +27,8 @@ type Account = {
   refreshes: number;
   /** While true, the API does not answer whoever comes with its tokens. */
   away: boolean;
+  /** How many milliseconds the API takes to tell who the user is. */
+  late: number;
 };
 
 const hour = 60 * 60;
@@ -69,7 +71,8 @@ const userOf = ({ id, email, firstName, lastName }: Account) => ({
   email,
   firstName,
   lastName,
-  profilePictureUrl: null,
+  // On a host that does not exist: nothing may ever ask for it.
+  profilePictureUrl: `https://pictures.example/${id}.png`,
 });
 
 function openSession(response: ServerResponse, account: Account): void {
@@ -127,6 +130,7 @@ async function answer(
     const account = accessTokens.get(token ?? "");
     if (!account) return refuse(response);
     if (account.away) return void response.destroy();
+    await new Promise((resolve) => setTimeout(resolve, account.late));
     return json(response, 200, {
       ...userOf(account),
       locale: "en",
@@ -152,6 +156,7 @@ async function answer(
     const account = accounts.get(String(body.email));
     if (!account) return refuse(response);
     if (typeof body.away === "boolean") account.away = body.away;
+    if (typeof body.late === "number") account.late = body.late;
     return json(response, 200, { refreshes: account.refreshes });
   }
 
@@ -181,6 +186,7 @@ async function answer(
       lastName: String(body.lastName),
       refreshes: 0,
       away: false,
+      late: 0,
     };
     accounts.set(email, account);
     return openSession(response, account);

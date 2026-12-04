@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { existingAccount, signIn } from "./support/account";
+import { openUserMenu } from "./support/shell";
 
 // The first page is behind sign-in. Signing in is in English and is remembered,
 // and these tests are about a browser the app has not seen before.
@@ -19,7 +20,8 @@ test.describe("with a Norwegian browser", () => {
     await expect(
       page.getByText("Den nye appen bygges på denne grenen."),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Språk" })).toBeVisible();
+    const menu = await openUserMenu(page);
+    await expect(menu.getByRole("group", { name: "Språk" })).toBeVisible();
   });
 });
 
@@ -40,7 +42,7 @@ test.describe("with an English browser", () => {
     context,
   }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Language" }).click();
+    await openUserMenu(page);
     await page.getByRole("menuitemradio", { name: "Norsk" }).click();
     await expect(page).toHaveURL(/\/nb$/);
     await expect(page.locator("html")).toHaveAttribute("lang", "nb");
@@ -63,7 +65,7 @@ test.describe("with an English browser", () => {
   }) => {
     await page.addInitScript(() => localStorage.setItem("theme", "dark"));
     await page.goto("/en?token=abc#part");
-    await page.getByRole("button", { name: "Language" }).click();
+    await openUserMenu(page);
     await page.getByRole("menuitemradio", { name: "Norsk" }).click();
     await expect(page).toHaveURL(/\/nb\?token=abc#part$/);
     await expect(page.locator("html")).toHaveAttribute("lang", "nb");
