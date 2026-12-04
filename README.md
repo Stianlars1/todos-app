@@ -127,7 +127,8 @@ cookies and answers 303 to sign-in in the same language. With and without JavaSc
   that deletes the old one. Whoever has a session cookie, good or not, is let through to the handler. Whoever has none
   is sent to sign-in by the gate: Next shows the proxy `/en/sign-out.rsc` as `/en/sign-out` and then renders a page
   for it, so letting everyone through would be a way past the gate.
-- `SignOutForm` in `src/components/session` is the button: a plain form, which works before the page has its scripts.
+- `SignOutForm` in `src/components/session` is the button: a plain form, which needs no script where it shows. In the
+  shell that is in the error page, and in the bar when JavaScript is off (see the limits below).
   `useSignOut()` is for what is not a form, like an item in a menu: `signOut()` posts a form of its own, so it does not
   matter that the menu is gone a moment later. When the post fails, the browser says so. When the browser gives the
   post up (the stop button), the page stays and is not told, so neither remembers that a post is on its way.
@@ -142,6 +143,13 @@ cookies and answers 303 to sign-in in the same language. With and without JavaSc
   another tab or ran out, followed by a move inside the app, or an action that found the session rejected. The page
   the user was on is then still in that document, hidden, with its data, until something loads a new one, as signing in
   does.
+- The button that signs out is in the user menu, which opens when the page has its scripts. While they are on their way,
+  or when the browser could not load them, a page in the shell has no way to sign out: JavaScript is on, so the button
+  for browsers without it does not show either.
+- The name in the sidebar can be another user's than the page's. The sidebar is read once, and stays while the user moves
+  between pages in the same tab. When someone signs out and another user signs in from a second tab, the first tab goes
+  on showing the old name and e-mail address beside the new user's pages, until it is loaded again or the language is
+  changed. Everything done there, signing out too, is done as the new user.
 - In a server action, an access token the API rejects together with a refresh token that is still good loses the
   session. `getCurrentUser` goes to sign-in, Next gets that page by itself with the browser's cookies, the gate renews
   the session there, and the new cookies never reach the browser. The old refresh token is spent. For 15 seconds the
@@ -190,8 +198,10 @@ content, not a `<main>` of its own. The 404 and `(app)/error.tsx` show inside th
   collapsed sidebar. Carry these over when the file is added again.
 - The user at the foot of the sidebar is read behind a `<Suspense>`. The address of a picture that the API gives is
   not used: initials stand in for it.
-- Signing out is a line in the user menu, which calls `useSignOut()`. Without scripts the menu does not open, so the
-  bar has a `SignOutForm` in a `<noscript>`.
+- Signing out is a line in the user menu, which calls `useSignOut()`. The menu needs scripts, so the bar has a
+  `SignOutForm` in a `<noscript>`, which the browser shows only when JavaScript is off.
+- When the API does not say who the user is, the menu is shown without the name, and the server logs one line with the
+  kind of fault.
 
 ## Before changing framework code
 

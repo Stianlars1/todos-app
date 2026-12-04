@@ -34,9 +34,10 @@ export default async function AppLayout({
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center justify-between gap-2 border-b bg-background px-2">
             <SidebarToggle label={t("toggleSidebar")} />
-            {/* The menu with sign-out needs scripts. Without them this button
-                is the way out; with them neither the browser nor React makes
-                anything of what is in here. */}
+            {/* The menu with sign-out needs scripts. With JavaScript off this
+                button is the way out; with it on, neither the browser nor React
+                makes anything of what is in here, also when the scripts did not
+                load. */}
             <noscript>
               <SignOutForm label={logout("title")} />
             </noscript>
