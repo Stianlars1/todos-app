@@ -192,6 +192,7 @@ test.describe("the shell", () => {
     const skip = page.getByRole("link", { name: "Skip to content" });
     await expect(skip).toBeFocused();
     await expect(skip).toBeInViewport();
+    await expect(skip).toHaveCSS("padding", "8px 12px");
     await page.keyboard.press("Enter");
     await expect(main(page)).toBeFocused();
 
