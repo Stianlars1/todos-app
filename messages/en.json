@@ -17,7 +17,14 @@
     "home": "Go to the start page"
   },
   "Placeholder": {
-    "building": "The new app is being built on this branch."
+    "building": "The new app is being built on this branch.",
+    "signedInAs": "Signed in as {name}"
+  },
+  "PageError": {
+    "title": "Something is wrong on our side.",
+    "description": "Wait a moment and try again.",
+    "retry": "Try again",
+    "retrying": "Trying again…"
   },
   "Auth": {
     "signIn": {

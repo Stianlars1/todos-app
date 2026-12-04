@@ -1,6 +1,7 @@
 import "server-only";
 
 import { type Locale, routing } from "@/i18n/routing";
+import { signOutPath } from "@/lib/sign-out-path";
 
 /** Where signed-out people are sent, under the locale. */
 export const signInPath = "/sign-in";
@@ -8,7 +9,11 @@ const authPaths = [signInPath, "/sign-up"];
 
 export type Place =
   /** No locale in the path (or not a valid path): next-intl deals with it. */
-  { kind: "unlocalized" } | { kind: "auth" | "protected"; locale: Locale };
+  | { kind: "unlocalized" }
+  /** Not an address in this app, and none after next-intl adds a locale. */
+  | { kind: "nowhere" }
+  /** "sign-out" is where a POST ends the session: a route handler, no page. */
+  | { kind: "auth" | "protected" | "sign-out"; locale: Locale };
 
 /**
  * The path as next-intl reads it before it looks for a locale (`decodePathname`
@@ -41,8 +46,17 @@ function splitLocale(path: string): { locale?: Locale; rest: string } {
   return { locale, rest: `/${rest}` };
 }
 
-const isAuthPath = (rest: string) =>
-  authPaths.includes(rest.replace(/\/$/, ""));
+const withoutLastSlash = (rest: string) => rest.replace(/\/$/, "");
+const isAuthPath = (rest: string) => authPaths.includes(withoutLastSlash(rest));
+const isSignOutPath = (rest: string) => withoutLastSlash(rest) === signOutPath;
+
+/**
+ * A path without a locale that asks for a file, or for something other than a
+ * page. The files that exist never get here: the matcher in src/proxy.ts leaves
+ * them out.
+ */
+const isNoPage = (path: string) =>
+  path.includes(".") || /^\/(api|trpc|_next|_vercel)(\/|$)/.test(path);
 
 /** False for a path with a broken `%` sequence, which Next answers with 500. */
 export function isWellFormed(pathname: string): boolean {
@@ -50,12 +64,19 @@ export function isWellFormed(pathname: string): boolean {
 }
 
 export function placeOf(pathname: string): Place {
-  const { locale, rest } = splitLocale(canonicalPath(pathname) ?? "/");
-  if (!locale) return { kind: "unlocalized" };
+  const path = canonicalPath(pathname) ?? "/";
+  const { locale, rest } = splitLocale(path);
+  if (!locale) return { kind: isNoPage(path) ? "nowhere" : "unlocalized" };
+  if (isSignOutPath(rest)) return { kind: "sign-out", locale };
   return { kind: isAuthPath(rest) ? "auth" : "protected", locale };
 }
 
-/** Also true without a locale: next-intl adds one and ends on the same page. */
-export function leadsToAuthPage(pathname: string): boolean {
-  return isAuthPath(splitLocale(canonicalPath(pathname) ?? pathname).rest);
+/**
+ * True for a path nobody is sent to after signing in: an auth page, or the
+ * address that signs out, which has no page. Also without a locale: next-intl
+ * adds one and ends at the same place.
+ */
+export function leadsNowhereSignedIn(pathname: string): boolean {
+  const { rest } = splitLocale(canonicalPath(pathname) ?? pathname);
+  return isAuthPath(rest) || isSignOutPath(rest);
 }

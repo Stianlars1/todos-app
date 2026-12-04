@@ -13,7 +13,7 @@ import {
   type SessionCookies,
   writeSessionCookies,
 } from "./cookies";
-import { placeOf, signInPath } from "./paths";
+import { type Place, placeOf, signInPath } from "./paths";
 import { refreshOnce } from "./refresh";
 import { safeNext } from "./safe-next";
 
@@ -26,6 +26,8 @@ import { safeNext } from "./safe-next";
 /** What happens to the session cookies, in the browser and for the render. */
 type CookieChange =
   | { kind: "keep" }
+  /** Only the render, or the action, is not shown them. */
+  | { kind: "hide" }
   | { kind: "write"; tokens: SessionTokens }
   | { kind: "clear" };
 
@@ -36,6 +38,7 @@ type Decision = {
 };
 
 const keep: CookieChange = { kind: "keep" };
+const hide: CookieChange = { kind: "hide" };
 const clear: CookieChange = { kind: "clear" };
 
 const isRead = ({ method }: NextRequest) =>
@@ -101,13 +104,29 @@ async function checkSession({
     : { signedIn: check === "valid", cookies };
 }
 
-async function decide(request: NextRequest): Promise<Decision> {
+async function decide(
+  request: NextRequest,
+  place: Exclude<Place, { kind: "nowhere" }>,
+): Promise<Decision> {
   const { pathname, search, searchParams } = request.nextUrl;
-  const place = placeOf(pathname);
   // next-intl adds the locale with a redirect; the next request is gated.
   if (place.kind === "unlocalized") return { cookies: keep };
 
   const session = readSession(request.cookies);
+
+  // Signing out must not get a new session on the way: a refresh here would
+  // send a new pair along with the answer that deletes the old one. So the API
+  // is not asked, and whoever has a session cookie, good or not, is let through
+  // to the handler, which deletes it. Without any there is nothing to delete.
+  // Sent to sign-in here, and not let through: Next shows the proxy
+  // /en/sign-out.rsc as /en/sign-out (`normalizeRscURL` in web/adapter.js) and
+  // then renders a page for it, so letting everyone through would open a way
+  // past the gate. With a cookie that way is no wider than on any other page.
+  if (place.kind === "sign-out") {
+    return session.accessToken || session.refreshToken
+      ? { cookies: keep }
+      : { redirectTo: `/${place.locale}${signInPath}`, cookies: keep };
+  }
 
   if (place.kind === "auth" && isRead(request)) {
     const { signedIn, cookies } = await checkSession(session);
@@ -119,6 +138,7 @@ async function decide(request: NextRequest): Promise<Decision> {
 
   if (session.accessToken) return { cookies: keep };
 
+  let cookies = keep;
   if (session.refreshToken) {
     const result = await refreshOnce(session.refreshToken);
     if (result.status === "refreshed") {
@@ -126,24 +146,27 @@ async function decide(request: NextRequest): Promise<Decision> {
     }
     // The session may be fine. The page is let through and shows the error.
     if (result.status === "unavailable") return { cookies: keep };
-    // Rejected: the cookies stay all the same. Another server instance may have
-    // used the token a moment ago, and its new cookies may be on their way. The
-    // auth page, where the user goes now, looks again and deletes if need be.
+    // Rejected: the browser keeps the cookies all the same. Another server
+    // instance may have used the token a moment ago, and its new cookies may be on
+    // their way. The auth page, where the user goes now, looks again and deletes
+    // if need be. This request has no session, and `getCurrentUser` must not take
+    // the token for one the API gave no answer about.
+    cookies = hide;
   }
 
   // An auth page is for everyone. A server action must check the session itself:
-  // its caller expects an answer, not another page. What only looks like one can
-  // still get the static shell of the page, so a shell must hold no user's data.
-  // Everything else goes to sign-in, whatever its method: Next would answer a PUT
-  // with the page too.
+  // its caller expects an answer, not another page. What only looks like one is
+  // let through as well: Next answers that with an error (400), not with a page.
+  // Everything else goes to sign-in, whatever its method: Next would answer a
+  // PUT with the page too.
   if (place.kind === "auth" || canBeServerAction(request)) {
-    return { cookies: keep };
+    return { cookies };
   }
   const next = safeNext(`${pathname}${search}`);
   const query = next ? `?${new URLSearchParams({ next })}` : "";
   return {
     redirectTo: `/${place.locale}${signInPath}${query}`,
-    cookies: keep,
+    cookies,
   };
 }
 
@@ -155,12 +178,17 @@ export function withSession(
   handleI18n: (request: NextRequest) => NextResponse,
 ): (request: NextRequest) => Promise<NextResponse> {
   return async (request) => {
-    const { redirectTo, cookies } = await decide(request);
+    const place = placeOf(request.nextUrl.pathname);
+    // Let through, it would be a page under /[locale] with "api" for a locale.
+    if (place.kind === "nowhere") {
+      return new NextResponse("Not found", { status: 404 });
+    }
+    const { redirectTo, cookies } = await decide(request, place);
 
     // Before next-intl, which copies the request's headers for the render.
     if (cookies.kind === "write") {
       forwardSession(request.cookies, cookies.tokens);
-    } else if (cookies.kind === "clear") {
+    } else if (cookies.kind !== "keep") {
       forwardNoSession(request.cookies);
     }
 
@@ -181,7 +209,7 @@ export function withSession(
     }
     // Next marks a static page as good for every visitor (`s-maxage`). With one
     // user's cookies on it, it is not. Next leaves a header that is already set.
-    if (cookies.kind !== "keep") {
+    if (cookies.kind === "write" || cookies.kind === "clear") {
       response.headers.set("cache-control", "private, no-store");
     }
     return response;

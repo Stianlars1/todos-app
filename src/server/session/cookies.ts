@@ -127,7 +127,7 @@ export function forwardSession(
   cookies.set(names.refresh, refreshToken);
 }
 
-/** Hides cookies the proxy is deleting from the render of this very request. */
+/** Hides the session from the render of this very request, or its action. */
 export function forwardNoSession(cookies: ForwardedCookies): void {
   const names = cookieNames();
   cookies.delete(names.access);

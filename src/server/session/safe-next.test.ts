@@ -13,6 +13,8 @@ describe("a path inside the app", () => {
     // Not the auth pages, only a name that starts like one.
     "/en/sign-in-help",
     "/en/boards/sign-in",
+    "/en/sign-out-help",
+    "/en/boards/sign-out",
     // An address or a backslash in the query or the fragment leads nowhere.
     "/en/search?q=https://example.com//x",
     "/en/search?q=a%5Cb%2F%2Fc",
@@ -144,6 +146,18 @@ describe("other values are refused", () => {
     "/sign-in",
     "/sign-up?next=/en",
   ])("an auth page, which would be a loop: %s", (value) => {
+    expect(safeNext(value)).toBeNull();
+  });
+
+  it.each([
+    "/en/sign-out",
+    "/nb/sign-out/",
+    "/en/sign-out?x=1",
+    "/EN/sign-out",
+    "/en/%73ign-out",
+    "/en/boards/../sign-out",
+    "/sign-out",
+  ])("the address that signs out, which has no page: %s", (value) => {
     expect(safeNext(value)).toBeNull();
   });
 });

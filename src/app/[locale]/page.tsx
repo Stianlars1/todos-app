@@ -1,13 +1,19 @@
 import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
 
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
+import { SignOutForm } from "@/components/session/sign-out-form";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { getCurrentUser } from "@/server/session/current-user";
 
+// Everything outside the boundary is made when the app is built and is the same
+// for everyone. Nothing about a user may be put there.
 export default async function Home() {
-  const [t, theme, language] = await Promise.all([
+  const [t, theme, language, logout] = await Promise.all([
     getTranslations("Placeholder"),
     getTranslations("Theme"),
     getTranslations("Language"),
+    getTranslations("Buttons.logout"),
   ]);
 
   return (
@@ -16,6 +22,12 @@ export default async function Home() {
         TaskBuddy
       </h1>
       <p className="text-sm text-muted-foreground">{t("building")}</p>
+      {/* As high as the line it waits for, so that nothing moves. */}
+      <p className="min-h-5 text-sm">
+        <Suspense>
+          <SignedInAs />
+        </Suspense>
+      </p>
       <div className="flex gap-1">
         <LanguageSwitcher label={language("trigger")} />
         <ThemeToggle
@@ -27,6 +39,15 @@ export default async function Home() {
           }}
         />
       </div>
+      <SignOutForm label={logout("title")} />
     </main>
   );
+}
+
+async function SignedInAs() {
+  const [t, { firstName, lastName }] = await Promise.all([
+    getTranslations("Placeholder"),
+    getCurrentUser(),
+  ]);
+  return t("signedInAs", { name: `${firstName} ${lastName}` });
 }

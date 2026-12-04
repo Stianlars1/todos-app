@@ -3,7 +3,7 @@ import { Inter } from "next/font/google";
 import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import { NextIntlClientProvider } from "next-intl";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getLocale, getMessages, getTranslations } from "next-intl/server";
 
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { routing } from "@/i18n/routing";
@@ -39,7 +39,10 @@ export const viewport: Viewport = {
 export default async function RootLayout({
   children,
 }: LayoutProps<"/[locale]">) {
-  const locale = await getLocale();
+  const [locale, { PageError, Buttons }] = await Promise.all([
+    getLocale(),
+    getMessages(),
+  ]);
 
   return (
     // next-themes sets the class and color-scheme on <html> before hydration.
@@ -50,8 +53,11 @@ export default async function RootLayout({
     >
       <body className="flex min-h-full flex-col">
         {/* Client components get the locale, and no messages unless a page
-            hands them a namespace: texts are rendered on the server. */}
-        <NextIntlClientProvider messages={null}>
+            hands them a namespace: texts are rendered on the server. The
+            exception is error.tsx, which no server component renders. */}
+        <NextIntlClientProvider
+          messages={{ PageError, Buttons: { logout: Buttons.logout } }}
+        >
           <ThemeProvider>{children}</ThemeProvider>
         </NextIntlClientProvider>
       </body>

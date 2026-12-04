@@ -1,5 +1,14 @@
 import { expect, test } from "@playwright/test";
 
+import { existingAccount, signIn } from "./support/account";
+
+// The first page is behind sign-in. Signing in is in English and is remembered,
+// and these tests are about a browser the app has not seen before.
+test.beforeEach(async ({ page, context, request }) => {
+  await signIn(page, await existingAccount(request));
+  await context.clearCookies({ name: "NEXT_LOCALE" });
+});
+
 test.describe("with a Norwegian browser", () => {
   test.use({ locale: "nb-NO" });
 
