@@ -7,6 +7,7 @@ import {
 } from "@playwright/test";
 
 import { existingAccount, inStub, newAccount, signIn } from "./support/account";
+import { stubURL } from "./support/addresses";
 import { openUserMenu, signOutItem, userMenuButton } from "./support/shell";
 
 const phone = { width: 375, height: 812 };
@@ -84,17 +85,54 @@ test.describe("the shell", () => {
     await expect(userMenuButton(page)).toHaveAccessibleName(
       "Account: Kari Nordmann",
     );
-    // Initials stand in for a picture.
     await expect(userMenuButton(page)).toHaveText(
       `KNKari Nordmann${account.email}`,
     );
-    await expect(page.locator("img")).toHaveCount(0);
 
     const menu = await openUserMenu(page);
     await expect(
       menu.getByText("Kari Nordmann", { exact: true }),
     ).toBeVisible();
     await expect(menu.getByText(account.email, { exact: true })).toBeVisible();
+  });
+
+  test("shows initials, and never loads the picture the API has an address for", async ({
+    page,
+    context,
+    request,
+    baseURL,
+  }) => {
+    const asked: string[] = [];
+    page.on("request", (sent) => asked.push(sent.url()));
+    // Nothing leaves this machine. Whoever asks gets a picture, so that it shows.
+    await page.route(
+      ({ origin }) => origin !== baseURL,
+      (route) => route.fulfill({ path: "public/favicon-16x16.png" }),
+    );
+    await signIn(page, await existingAccount(request));
+    await page.reload();
+    await expect(userMenuButton(page)).toContainText("KN");
+    // The menu opens when the page has hydrated: a picture would be on its way.
+    await openUserMenu(page);
+
+    // What the app was told.
+    const access = (await context.cookies()).find(({ name }) =>
+      name.endsWith("tb_access"),
+    );
+    const answer = await request.get(`${stubURL}/api/user/basic`, {
+      headers: { authorization: `Bearer ${access?.value}` },
+    });
+    const { profilePictureUrl } = (await answer.json()) as {
+      profilePictureUrl: string;
+    };
+    const { host } = new URL(profilePictureUrl);
+
+    // Neither from there, nor through an address of the app with that one in it.
+    expect(asked).not.toEqual([]);
+    expect(
+      asked.filter((url) => !url.startsWith(baseURL!) || url.includes(host)),
+    ).toEqual([]);
+    await expect(page.locator("img")).toHaveCount(0);
   });
 
   test("marks the page that is showing, and none on the 404, which keeps the shell", async ({

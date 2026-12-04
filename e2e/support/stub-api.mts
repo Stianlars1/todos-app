@@ -71,7 +71,8 @@ const userOf = ({ id, email, firstName, lastName }: Account) => ({
   email,
   firstName,
   lastName,
-  profilePictureUrl: null,
+  // On a host that does not exist: nothing may ever ask for it.
+  profilePictureUrl: `https://pictures.example/${id}.png`,
 });
 
 function openSession(response: ServerResponse, account: Account): void {
